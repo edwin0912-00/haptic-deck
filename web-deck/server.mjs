@@ -99,6 +99,8 @@ const state = {
   lidZeroDeg: null,
   gyroActive: true,
   everydayAuto: true,
+  standbyHaptics: false,
+  audioOut: "pad",
   gyroStats: { load: 0, bias: 0 },
   power: { onAC: true, percent: 100, source: "Checking..." },
   everydayLog: [],
@@ -124,8 +126,10 @@ let lastSensorBroadcastMs = 0;
 let lastHwLidSentMs = 0;
 let lastHwTiltSentMs = 0;
 let lastHwTouchDown = false;
+let hwForceHoldSinceMs = 0;
 let prevHwForceClick = false;
 let lastHwBoostSent = -1;
+let lastEngineTiltSent = 0;
 let lastLidAutoGas = 0;
 let lastLidAutoActionMs = 0;
 let prevLidDeg = null;
@@ -338,8 +342,9 @@ function startEngine(opts = {}) {
   if (b0 > 0) sendLive(`boost ${b0.toFixed(3)}`);
   if (state.gearMode === "manual") sendLive(`gear ${state.gear}`);
   for (const [band, cfg] of Object.entries(state.mixer)) {
+    const bandMuted = band === "master" ? (cfg.muted || state.audioOut === "spk") : cfg.muted;
     sendLive(`mixer ${band} ${cfg.gain.toFixed(2)}`);
-    sendLive(`mute ${band} ${cfg.muted ? 1 : 0}`);
+    sendLive(`mute ${band} ${bandMuted ? 1 : 0}`);
   }
   return broadcastState();
 }
@@ -491,7 +496,12 @@ function pushEverydayEvent(kind, title, detail) {
   return ev;
 }
 
+function canFireStandbyHaptic() {
+  return state.everydayAuto && state.standbyHaptics && state.mode === "stopped" && state.audioOut !== "spk";
+}
+
 function triggerSignal(sig) {
+  if (state.audioOut === "spk") return;
   const bin = resolveBinary();
   if (!existsSync(bin)) return;
   execFile(bin, state.external ? ["signal", sig, "--external"] : ["signal", sig], { timeout: 3000 }, () => {});
@@ -510,20 +520,20 @@ function pollPowerOnce() {
     };
     if (lastKnownAC !== null && lastKnownAC !== onAC) {
       if (onAC) {
-        pushEverydayEvent("charger-in", "🔌 Зарядка підключена", `Живлення AC активне (${pct}%) — вітальний імпульс`);
+        pushEverydayEvent("charger-in", "🔌 Зарядка підключена", `Живлення AC активне (${pct}%)`);
         if (state.everydayAuto) {
           if (state.mode === "engine-live") sendLive("blip");
           else if (state.mode === "companion") sendLive("greet");
-          else triggerSignal("build-ok");
+          else if (canFireStandbyHaptic()) triggerSignal("build-ok");
         }
       } else {
         pushEverydayEvent("charger-out", "🔋 Перехід на батарею", `Живлення від батареї (${pct}%)`);
-        if (state.everydayAuto && state.mode === "stopped") triggerSignal("tick");
+        if (canFireStandbyHaptic()) triggerSignal("tick");
       }
       broadcastState();
     } else if (lastKnownBattery !== null && lastKnownBattery >= 20 && pct < 20 && !onAC) {
       pushEverydayEvent("low-batt", "🪫 Низький заряд", `Залишилось ${pct}% батареї`);
-      if (state.everydayAuto && state.mode === "stopped") triggerSignal("needs-input");
+      if (canFireStandbyHaptic()) triggerSignal("needs-input");
     }
     lastKnownAC = onAC;
     lastKnownBattery = pct;
@@ -564,10 +574,10 @@ function handleHardwareSensors(frame) {
         else if (state.mode === "companion") sendLive("stop");
       } else if (((prevLidDeg !== null && prevLidDeg < 30 && deg >= 38) || Math.abs(vel) > 58) && now - lastLidAutoActionMs > 1600) {
         lastLidAutoActionMs = now;
-        pushEverydayEvent("lid-open", "🚀 Кришка відкрилась / ривок", `Кут ${deg.toFixed(0)}° (${vel.toFixed(0)}°/s) — пробудження`);
+        pushEverydayEvent("lid-open", "🚀 Кришка відкрилась / ривок", `Кут ${deg.toFixed(0)}° (${vel.toFixed(0)}°/s)`);
         if (state.mode === "engine-live") sendLive("blip");
         else if (state.mode === "companion") sendLive("greet");
-        else if (state.everydayAuto) startEngine({ gas: 0.16 });
+        else if (canFireStandbyHaptic()) startEngine({ gas: 0.16 });
       } else if (state.mode === "engine-live") {
         const lidGas = clamp01((deg - state.lidZeroDeg - 4) / 24);
         if (Math.abs(lidGas - lastLidAutoGas) >= 0.025) {
@@ -580,7 +590,7 @@ function handleHardwareSensors(frame) {
       lastCordTriggerMs = now;
       pushEverydayEvent("lid-cord", "🪢 Шнур-стартер (Кришка)", `Швидкість ${vel.toFixed(0)}°/s`);
       if (state.mode === "engine-live") sendLive("blip");
-      else startEngine({ gas: 0.15 });
+      else if (state.standbyHaptics || state.mode !== "stopped") startEngine({ gas: 0.15 });
     } else if (state.mode === "engine-live" && (state.lidMode === "spring" || state.lidMode === "fixed")) {
       const targetGas =
         state.lidMode === "spring"
@@ -600,15 +610,20 @@ function handleHardwareSensors(frame) {
 
   const touch = frame.touch || {};
   const hwDown = Boolean(touch.down);
-  const hwPressure = hwDown ? clamp01((touch.size || 0.5) / 1.4) : 0;
-  if (hwDown && hwPressure >= 0.76 && !prevHwForceClick) {
-    prevHwForceClick = true;
-    pushEverydayEvent("force-click", "👆 Force Click трекпада", `Глибокий натиск ${Math.round(hwPressure * 100)}%`);
-    if (state.mode === "engine-live") sendLive("blip");
-    else if (state.mode === "companion") sendLive("scan");
-    else if (state.everydayAuto && state.mode === "stopped") triggerSignal("tick");
-  } else if (!hwDown || hwPressure < 0.55) {
-    prevHwForceClick = false;
+  const rawSize = Number(touch.size || 0);
+  const hwPressure = hwDown ? clamp01((rawSize - 0.35) / 1.35) : 0;
+  if (hwDown && rawSize >= 1.50) {
+    if (hwForceHoldSinceMs === 0) hwForceHoldSinceMs = now;
+    if (now - hwForceHoldSinceMs >= 120 && !prevHwForceClick) {
+      prevHwForceClick = true;
+      pushEverydayEvent("force-click", "👆 Force Click трекпада", `Глибокий натиск ${Math.round(hwPressure * 100)}%`);
+      if (state.mode === "engine-live") sendLive("blip");
+      else if (state.mode === "companion") sendLive("scan");
+      else if (canFireStandbyHaptic()) triggerSignal("tick");
+    }
+  } else {
+    hwForceHoldSinceMs = 0;
+    if (!hwDown || rawSize < 1.15) prevHwForceClick = false;
   }
 
   if (!state.touch.down && (hwDown || lastHwTouchDown)) {
@@ -637,6 +652,10 @@ function handleHardwareSensors(frame) {
   }
 
   if (activeImu.active) {
+    if (state.gyroActive && state.mode === "engine-live" && Math.abs(gyroBias - lastEngineTiltSent) >= 0.08) {
+      lastEngineTiltSent = gyroBias;
+      sendLive(`tilt ${gyroBias.toFixed(3)}`);
+    }
     if (state.gyroActive && Math.hypot(roll, pitch) > 20 && now - lastTiltEventMs > 2400) {
       lastTiltEventMs = now;
       pushEverydayEvent("gyro-tilt", "🧭 Гіроскоп: нахил корпуса", `Roll ${roll.toFixed(1)}° · Pitch ${pitch.toFixed(1)}° → навантаження ${Math.round(gyroLoad * 100)}%`);
@@ -650,13 +669,13 @@ function handleHardwareSensors(frame) {
     const az = Number(activeImu.az || -1);
     if (prevImuAccel) {
       const da = Math.hypot(ax - prevImuAccel.ax, ay - prevImuAccel.ay, az - prevImuAccel.az);
-      if (da > 0.35 && now - lastImuKnockMs > 320) {
+      if (da > 0.42 && now - lastImuKnockMs > 380) {
         lastImuKnockMs = now;
         pushEverydayEvent("knock", "🔨 Стук по корпусу (IMU)", `Імпульс ${da.toFixed(2)}g`);
         if (state.mode === "lab") sendLive("strike");
-        else if (state.mode === "engine-live" && state.everydayAuto && da > 0.45) sendLive("blip");
+        else if (state.mode === "engine-live" && state.everydayAuto && da > 0.48) sendLive("blip");
         else if (state.mode === "companion") sendLive("giggle");
-        else if (state.everydayAuto && state.mode === "stopped" && da > 0.55) triggerSignal("tick");
+        else if (canFireStandbyHaptic() && da > 0.65) triggerSignal("tick");
         sseBroadcast("knock", { da: Number(da.toFixed(3)), ts: now });
       }
     }
@@ -682,7 +701,7 @@ function startSensorStreamer() {
   if (!state.sensorsEnabled || sensorChild) return;
   const bin = resolveBinary();
   if (!existsSync(bin)) return;
-  const ch = spawn(bin, ["--sensors-stream"], { stdio: ["ignore", "pipe", "pipe"] });
+  const ch = spawn(bin, ["--sensors-stream"], { stdio: ["ignore", "pipe", "ignore"] });
   sensorChild = ch;
   let buf = "";
   ch.stdout.setEncoding("utf8");
@@ -713,13 +732,21 @@ function startSensorStreamer() {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${HOST}:${PORT}`);
-  const pathname = url.pathname;
+  let pathname = "/";
+  try {
+    pathname = new URL(req.url ?? "/", `http://${HOST}:${PORT}`).pathname;
+  } catch {
+    return json(res, 400, { ok: false, error: "Invalid request URL" });
+  }
 
   if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
-    const html = readFileSync(path.join(__dirname, "index.html"), "utf8");
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(html);
+    try {
+      const html = readFileSync(path.join(__dirname, "index.html"), "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(html);
+    } catch (e) {
+      return json(res, 500, { ok: false, error: String(e) });
+    }
     return;
   }
 
@@ -796,7 +823,8 @@ const server = http.createServer(async (req, res) => {
           }
           if (typeof body.muted === "boolean") {
             state.mixer[band].muted = body.muted;
-            sendLive(`mute ${band} ${body.muted ? 1 : 0}`);
+            const effectiveMuted = band === "master" ? (body.muted || state.audioOut === "spk") : body.muted;
+            sendLive(`mute ${band} ${effectiveMuted ? 1 : 0}`);
           }
         }
         return json(res, 200, broadcastState());
@@ -835,9 +863,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, spawnNospeaker(args, preset));
       }
       case "/api/signal": {
-        const sig = body.signal ?? "tick";
-        const bin = resolveBinary();
-        execFile(bin, state.external ? ["signal", sig, "--external"] : ["signal", sig], { timeout: 3000 }, () => {});
+        triggerSignal(body.signal ?? "tick");
         return json(res, 200, snapshotState());
       }
       case "/api/companion": {
@@ -874,6 +900,19 @@ const server = http.createServer(async (req, res) => {
       }
       case "/api/everyday": {
         state.everydayAuto = Boolean(body.enabled);
+        return json(res, 200, broadcastState());
+      }
+      case "/api/standby-haptics": {
+        state.standbyHaptics = Boolean(body.enabled);
+        return json(res, 200, broadcastState());
+      }
+      case "/api/audio-out": {
+        const nextOut = ["pad", "spk", "both"].includes(body.audioOut) ? body.audioOut : "pad";
+        state.audioOut = nextOut;
+        if (state.mode === "engine-live") {
+          const muted = nextOut === "spk" || state.mixer.master?.muted;
+          sendLive(`mute master ${muted ? 1 : 0}`);
+        }
         return json(res, 200, broadcastState());
       }
       case "/api/simulate-everyday": {

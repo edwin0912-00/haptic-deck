@@ -54,21 +54,22 @@ Canonical architecture invariants live in [`docs/CANON_INDEX.md`](docs/CANON_IND
 
 ## Quick Start (macOS 13+, Apple Silicon / Intel)
 
-### 1. Build the Universal CLI
+### 1. One-Command Launch (`http://127.0.0.1:38910`)
+```bash
+./start.sh
+```
+Includes:
+- **Minimalist Cockpit**: Matte obsidian UI with Engine (`ENGINE`), Robot Eyes (`WALL·E & EVE`), Physical Lab (`LAB`), and Live Hardware Scenarios (`SENSORS`) + collapsible Mixer/Preset drawer
+- **25 Hz Live Hardware Telemetry**: Lid Angle (`Auto / Spring / Fixed / Cord`), Trackpad finger mirror, non-`sudo` SPU Gyro/Accel, and `pmset` battery/AC status
+- **Dual Output (`PAD` / `SPK` / `+2`)**: Drive the real MacBook Force Touch motor, synthesize clean WebAudio in browser/iPhone speakers, or both
+- **Standby Silence Guarantee**: Passive background tracking stays 100% silent in `STANDBY` unless explicitly enabled (`Standby Haptics`) or an active mode is running
+
+### 2. CLI Direct Usage
 ```bash
 ./nospeaker/build.sh
 ./nospeaker/nospeaker --sensors --json
 ./nospeaker/nospeaker --engine-live --engine muscle-v8
 ```
-
-### 2. Launch the Live Web Cockpit (`http://127.0.0.1:38910`)
-```bash
-node web-deck/server.mjs
-```
-Includes:
-- **25 Hz live hardware telemetry** (Lid Angle, Trackpad finger mirror, non-`sudo` SPU Gyro/Accel, AC charger status)
-- **Everyday Mac Scenarios tab** (`Wake`, `Lid Close / Shutdown`, `26° Gyro Tilt`, `Force Click`, `MagSafe Plug-in`, `CPU Build Spike`, `Chassis Knock`)
-- **WALL·E & EVE Eyes**, **6 BotLab games**, and **7-Band Mixer**
 
 ### 3. Build & Run the Native SwiftUI App + Canon Gates
 ```bash

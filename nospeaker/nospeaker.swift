@@ -1041,6 +1041,7 @@ func engineSynth(profileId: String, live: Bool, initialIdleHz: Double = 58.0) {
     var targetIdleHz = min(160.0, max(30.0, initialIdleHz))
     var targetGas = 0.0
     var targetBoost = 0.0
+    var targetBankBias = 0.0
     var blipBoost = 0.0
     var gearMode = "auto"
     var manualGear = 1
@@ -1067,6 +1068,10 @@ func engineSynth(profileId: String, live: Bool, initialIdleHz: Double = 58.0) {
                 case "boost":
                     if parts.count > 1, let v = Double(parts[1]) {
                         targetBoost = min(1.0, max(0.0, v))
+                    }
+                case "tilt":
+                    if parts.count > 1, let v = Double(parts[1]) {
+                        targetBankBias = min(1.0, max(-1.0, v))
                     }
                 case "engine":
                     if parts.count > 1, let p = engineProfiles[String(parts[1])] {
@@ -1145,6 +1150,7 @@ func engineSynth(profileId: String, live: Bool, initialIdleHz: Double = 58.0) {
         let idleHz = targetIdleHz
         let gasCmd = max(targetGas, blipBoost)
         let boostCmd = targetBoost
+        let bankBias = targetBankBias
         blipBoost = max(0.0, blipBoost - 0.022)
         let curGearMode = gearMode
         let reqManualGear = manualGear
@@ -1376,7 +1382,9 @@ func engineSynth(profileId: String, live: Bool, initialIdleHz: Double = 58.0) {
             crankDeg = (curDeg + crankStep).truncatingRemainder(dividingBy: 720.0)
             activeIdx = idx
             windowFirings = 1
-            if idx % 2 == 0 { bankL = min(1.0, bankL + 0.55) } else { bankR = min(1.0, bankR + 0.55) }
+            let leftShift = 1.0 + max(0.0, -bankBias) * 0.45 - max(0.0, bankBias) * 0.25
+            let rightShift = 1.0 + max(0.0, bankBias) * 0.45 - max(0.0, -bankBias) * 0.25
+            if idx % 2 == 0 { bankL = min(1.0, bankL + 0.55 * leftShift) } else { bankR = min(1.0, bankR + 0.55 * rightShift) }
             step += 1
         } else {
             let targetWin = 0.014 + 0.008 * (1.0 - rpmNorm) // 14-22 ms
@@ -1392,7 +1400,9 @@ func engineSynth(profileId: String, live: Bool, initialIdleHz: Double = 58.0) {
                     windowFirings += 1
                     sumAmp += 1.0 - (1.0 - prof.lopeAmp[k]) * camRoughness
                     activeIdx = k
-                    if k % 2 == 0 { bankL = min(1.0, bankL + 0.45) } else { bankR = min(1.0, bankR + 0.45) }
+                    let leftShift = 1.0 + max(0.0, -bankBias) * 0.45 - max(0.0, bankBias) * 0.25
+                    let rightShift = 1.0 + max(0.0, bankBias) * 0.45 - max(0.0, -bankBias) * 0.25
+                    if k % 2 == 0 { bankL = min(1.0, bankL + 0.45 * leftShift) } else { bankR = min(1.0, bankR + 0.45 * rightShift) }
                 }
             }
             if windowFirings == 0 {
@@ -1811,7 +1821,6 @@ func runImuBridge() {
         os_unfair_lock_unlock(&clientsLock)
     }
 
-    var devicesOpen = true
     func tryWakeSPU() -> Bool {
         var iter: io_iterator_t = 0
         guard let matching = IOServiceMatching("AppleSPUHIDDriver") else { return false }
@@ -2115,7 +2124,6 @@ func runLabCli(mode initialMode: String) {
     var rollDeg = 0.0
     var pitchDeg = 0.0
     var safeDial = 0
-    var safeTarget = 18
     var safeStage = 0
     let combo = [18, 42, 7]
     var safeUnlocked = false

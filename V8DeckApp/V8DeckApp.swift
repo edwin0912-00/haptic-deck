@@ -153,6 +153,9 @@ struct DeckRootView: View {
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundColor(.secondary)
                     }
+                    Text("Нахил \(Int(sensorHub.latestFrame.rollDeg.rounded()))°")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundColor(abs(sensorHub.latestFrame.rollDeg) > 6 ? .mint : .secondary)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)

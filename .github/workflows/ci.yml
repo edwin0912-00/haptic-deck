@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  macos-gates:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Web Deck JS syntax
+        run: node --check web-deck/server.mjs && node --check web-deck/test_server.mjs
+
+      - name: Build universal nospeaker CLI
+        run: ./nospeaker/build.sh
+
+      - name: Build universal V8Deck.app
+        run: ./V8DeckApp/build_app.sh
+
+      - name: Verify V8DeckApp CANON-HD-01 invariants
+        run: ./V8DeckApp/Tests/run_tests.sh

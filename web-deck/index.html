@@ -3,546 +3,614 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>V8 Trackpad Deck · Sensors, WALL·E/EVE & BotLab</title>
+  <title>HapticDeck · MacBook Force Touch Studio</title>
   <style>
     :root {
-      --bg: #080b10;
-      --card: #111621;
-      --card2: #0d1119;
-      --border: rgba(255, 255, 255, 0.09);
-      --text: #e2e8f0;
-      --muted: #94a3b8;
+      --bg: #050608;
+      --surface: #0b0d12;
+      --surface-2: #11141c;
+      --hairline: rgba(255, 255, 255, 0.085);
+      --hairline-strong: rgba(255, 255, 255, 0.16);
+      --ink: #f4f6f9;
+      --muted: #7b8494;
       --sky: #38bdf8;
       --amber: #f59e0b;
-      --orange: #f97316;
-      --green: #34d399;
-      --red: #f87171;
+      --emerald: #10b981;
+      --red: #f43f5e;
     }
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
-      padding: 14px;
-      background: radial-gradient(1200px 600px at 20% -10%, rgba(56, 189, 248, 0.08), transparent),
-                  radial-gradient(900px 500px at 85% 0%, rgba(245, 158, 11, 0.07), transparent),
-                  var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
       font-size: 13px;
-      line-height: 1.4;
+      line-height: 1.45;
+      overflow-x: hidden;
     }
-    .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-    .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -30% auto auto 50%;
+      width: 900px;
+      height: 460px;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.07), rgba(245, 158, 11, 0.03) 45%, transparent 72%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 18px 18px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Minimal Dock */
+    .dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: rgba(13, 16, 23, 0.84);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #475569;
+      transition: all 0.2s ease;
+    }
+    .pulse-dot.engine { background: var(--emerald); box-shadow: 0 0 12px var(--emerald); }
+    .pulse-dot.companion { background: var(--sky); box-shadow: 0 0 12px var(--sky); }
+    .pulse-dot.lab { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .brand-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .seg {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--hairline);
+      border-radius: 11px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 13px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg button:hover { color: var(--ink); }
+    .seg button.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .dock-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .capsule {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--hairline);
+    }
+    .micro-pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .micro-pill:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+    .micro-pill.lit { color: var(--sky); background: rgba(56, 189, 248, 0.1); }
+    .micro-pill.hit { color: var(--amber); background: rgba(245, 158, 11, 0.16); }
+
+    /* Cards & Surfaces */
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .glass-sub {
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
       border-radius: 14px;
       padding: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    }
-    .subcard {
-      background: var(--card2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
     }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-    @media (max-width: 900px) {
-      .grid-2, .grid-3, .grid-5 { grid-template-columns: 1fr; }
-    }
-    button {
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 820px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .btn {
       appearance: none;
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 9px;
-      padding: 7px 12px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--ink);
+      border-radius: 11px;
+      padding: 8px 14px;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+      transition: all 0.12s ease;
       user-select: none;
     }
-    button:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.22); }
-    button:active { transform: scale(0.97); }
-    button.primary { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
-    button.active { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
-    button.amber { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; }
-    button.danger { background: rgba(248, 113, 113, 0.18); border-color: rgba(248, 113, 113, 0.55); color: #fca5a5; }
-    .btn-lg { padding: 11px 16px; font-size: 13px; border-radius: 11px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; display: inline-block; }
-    .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); }
-    .dot.sky { background: var(--sky); box-shadow: 0 0 10px var(--sky); }
-    .dot.amber { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .btn:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--hairline-strong); }
+    .btn:active { transform: scale(0.975); }
+    .btn.lg { padding: 12px 20px; font-size: 13px; font-weight: 600; border-radius: 13px; }
+    .btn.start { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .btn.stop { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+    .btn.sky { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
+    .btn.amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.48); color: #fcd34d; }
 
-    /* Live Hardware Telemetry Strip */
-    .telemetry-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    @media (max-width: 860px) { .telemetry-grid { grid-template-columns: 1fr; } }
-    .sensor-tile {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid var(--border);
-      border-radius: 11px;
+    /* Hero Canvas + Integrated Readout */
+    .canvas-wrap { position: relative; border-radius: 15px; overflow: hidden; border: 1px solid var(--hairline); background: #040507; }
+    canvas { display: block; width: 100%; }
+    #engineCanvas { height: 270px; }
+    #eyesCanvas { height: 320px; cursor: pointer; }
+    #labCanvas { height: 290px; cursor: crosshair; }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 720px) { .hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .metric {
       padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .bar-track { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
-    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--sky), var(--green)); transition: width 0.06s linear; }
-    .imu-level {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.08), rgba(0,0,0,0.45));
-      position: relative; flex-shrink: 0;
-    }
-    .imu-cross { position: absolute; inset: 50% 6px auto 6px; height: 1px; background: rgba(255,255,255,0.12); }
-    .imu-cross-v { position: absolute; inset: 6px auto 6px 50%; width: 1px; background: rgba(255,255,255,0.12); }
-    .imu-ball {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: var(--green); box-shadow: 0 0 8px var(--green);
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    }
-    .knock-badge {
-      padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 700;
-      background: rgba(255,255,255,0.06); color: var(--muted); transition: all 0.15s ease;
-    }
-    .knock-badge.hit { background: rgba(245, 158, 11, 0.32); color: #fde68a; box-shadow: 0 0 12px rgba(245,158,11,0.5); }
-
-    /* Tabs */
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tab-btn {
-      padding: 9px 14px; font-size: 13px; border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border);
-    }
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(52, 211, 153, 0.16));
-      border-color: rgba(56, 189, 248, 0.55); color: #fff;
-    }
-    .tab-panel { display: none; flex-direction: column; gap: 12px; }
-    .tab-panel.active { display: flex; }
-
-    /* Engine & Canvases */
-    canvas { display: block; width: 100%; border-radius: 11px; border: 1px solid var(--border); background: #0a0c10; }
-    #engineCanvas { height: 240px; }
-    #eyesCanvas { height: 270px; cursor: pointer; }
-    #labCanvas { height: 250px; cursor: crosshair; }
-
-    .stat-box { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
-    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
-    .led-bar { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin: 10px 0; }
-    .led { height: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); }
-    .led.on-g { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.65); }
-    .led.on-a { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
-    .led.on-r { background: #ef4444; box-shadow: 0 0 9px rgba(239, 68, 68, 0.8); }
-    .pill {
-      font-size: 10px; padding: 3px 8px; border-radius: 99px;
-      background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border);
-    }
-    .pill.on { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
-    .error-banner {
-      background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca; border-radius: 10px; padding: 9px 12px; font-size: 12px;
-    }
-
-    /* Interactive Touchpad */
-    .touchpad {
-      height: 170px;
       border-radius: 12px;
-      border: 1px dashed rgba(56, 189, 248, 0.35);
-      background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), rgba(10, 12, 16, 0.95));
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--hairline);
+    }
+    .metric-k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .metric-v { font-size: 20px; font-weight: 600; margin-top: 2px; letter-spacing: -0.02em; }
+    .metric-v small { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+    /* Shift LED strip */
+    .led-strip { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 12px 0; }
+    .led { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); transition: background 0.06s linear; }
+    .led.g { background: var(--emerald); box-shadow: 0 0 8px rgba(16, 185, 129, 0.7); }
+    .led.a { background: var(--amber); box-shadow: 0 0 8px rgba(245, 158, 11, 0.75); }
+    .led.r { background: var(--red); box-shadow: 0 0 10px rgba(244, 63, 94, 0.85); }
+
+    /* Unified Tactile Glass Touchpad */
+    .force-pad {
+      height: 156px;
+      border-radius: 14px;
+      border: 1px solid var(--hairline);
+      background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.06), #06080c 78%);
       position: relative;
       overflow: hidden;
       touch-action: none;
       cursor: crosshair;
+      margin-top: 8px;
     }
-    .touchpad.down { border-style: solid; border-color: var(--sky); }
+    .force-pad.down { border-color: rgba(56, 189, 248, 0.6); }
     .puck {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.3);
-      pointer-events: none;
-      transition: width 0.04s linear, height 0.04s linear;
+      position: absolute; transform: translate(-50%, -50%);
+      border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.25);
+      pointer-events: none; transition: width 0.04s linear, height 0.04s linear;
     }
     .hw-puck {
-      position: absolute;
-      width: 16px; height: 16px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      border: 2px solid var(--green);
-      background: rgba(52, 211, 153, 0.25);
-      box-shadow: 0 0 12px rgba(52, 211, 153, 0.65);
-      pointer-events: none;
+      position: absolute; transform: translate(-50%, -50%);
+      border-radius: 50%; border: 2px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.22);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.6);
+      pointer-events: none; display: none;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      background: rgba(255, 255, 255, 0.12); border-radius: 99px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: #fff; cursor: pointer; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Engine Pill Shelf */
+    .garage-shelf {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .eng-pill {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .eng-pill:hover { background: rgba(255, 255, 255, 0.06); }
+    .eng-pill.selected {
+      background: rgba(245, 158, 11, 0.11);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    /* Drawers & Panels */
+    .tab-panel { display: none; flex-direction: column; gap: 14px; }
+    .tab-panel.active { display: flex; }
+    .drawer { display: none; }
+    .drawer.open { display: block; }
+
+    /* Subtle Everyday Toast */
+    .toast-bar {
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 6px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .toast-pill {
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .toast-pill.show { opacity: 1; }
+    .err-box {
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px solid rgba(244, 63, 94, 0.4);
+      color: #fecdd3;
+      font-size: 12px;
       display: none;
     }
-    .engine-btn {
-      text-align: left; display: flex; flex-direction: column; gap: 3px;
-      padding: 9px 11px; border-radius: 10px;
-    }
-    .engine-btn.selected {
-      background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.55);
-    }
-    input[type="range"] { accent-color: var(--sky); width: 100%; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- Top Header + Always-Live Real Hardware Telemetry -->
-    <div class="card">
-      <div class="between">
-        <div class="row">
-          <span id="statusDot" class="dot"></span>
-          <span id="headerTitle" class="mono" style="font-weight:700;font-size:13px;">V8 TRACKPAD DECK · STANDBY</span>
-        </div>
-        <div class="row">
-          <span id="powerBadge" class="pill mono">🔌 100% AC</span>
-          <button id="btnEveryday" class="active">Живий Mac: ON</button>
-          <button id="btnGyro" class="active">Gyro Boost: ON</button>
-          <button id="btnSensorsStream" class="active">25Hz Sensors: ON</button>
-          <button id="btnCpuAuto">CPU Auto: OFF</button>
-          <button id="btnAgents">Agents=Cyls: OFF</button>
-          <button id="btnExternal">Built-in Trackpad</button>
-          <button id="btnSensors">Probe Once</button>
+  <div class="shell">
+    <!-- Floating Minimalist Dock -->
+    <header class="dock">
+      <div class="brand">
+        <span id="statusDot" class="pulse-dot"></span>
+        <div>
+          <div id="brandTitle" class="brand-title">HapticDeck</div>
+          <div id="brandSub" class="brand-sub mono">STANDBY · QUIET</div>
         </div>
       </div>
 
-      <div class="telemetry-grid" style="margin-top:10px;">
-        <!-- Lid Sensor -->
-        <div class="sensor-tile">
-          <div class="between">
-            <span class="mono" style="font-size:11px;color:var(--muted);">💻 MACBOOK LID ANGLE</span>
-            <span id="liveLidDeg" class="mono" style="font-weight:700;color:var(--sky);">—°</span>
-          </div>
-          <div class="bar-track"><div id="liveLidBar" class="bar-fill"></div></div>
-          <div class="row" style="gap:4px;">
-            <button id="lidAuto" class="active" style="padding:4px 8px;font-size:11px;">Auto</button>
-            <button id="lidOff" style="padding:4px 8px;font-size:11px;">OFF</button>
-            <button id="lidSpring" style="padding:4px 8px;font-size:11px;">Spring</button>
-            <button id="lidFixed" style="padding:4px 8px;font-size:11px;">Fixed</button>
-            <button id="lidCord" style="padding:4px 8px;font-size:11px;">Cord</button>
-            <button id="btnLidZero" style="padding:4px 8px;font-size:11px;">Zero θ₀</button>
-            <span id="liveLidVel" class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">0°/s</span>
-          </div>
+      <nav class="seg" aria-label="Режими">
+        <button class="active" data-tab="engines">Двигун</button>
+        <button data-tab="companion">WALL·E &amp; EVE</button>
+        <button data-tab="lab">БотЛаба</button>
+        <button data-tab="everyday">Сенсори</button>
+      </nav>
+
+      <div class="dock-right">
+        <div class="capsule mono" title="Живі сенсори MacBook">
+          <button id="pillLid" class="micro-pill lit">∠ —°</button>
+          <button id="pillGyro" class="micro-pill lit">⇄ 0.0°</button>
+          <span id="pillPower" class="micro-pill">⚡ 100%</span>
         </div>
 
-        <!-- Real Multitouch Trackpad Sensor -->
-        <div class="sensor-tile">
-          <div class="between">
-            <span class="mono" style="font-size:11px;color:var(--muted);">✋ REAL TRACKPAD & FORCE TOUCH</span>
-            <span id="liveTouchBadge" class="knock-badge mono">IDLE</span>
-          </div>
-          <div class="bar-track"><div id="liveTouchBar" class="bar-fill" style="background:linear-gradient(90deg,var(--amber),var(--orange));"></div></div>
-          <div class="between mono" style="font-size:11px;color:var(--muted);">
-            <span id="liveTouchXY">X: 0.50 · Y: 0.50</span>
-            <span id="liveTouchSize">Force: 0% · Спокій</span>
-          </div>
+        <div class="seg" title="Вихід звуку">
+          <button id="outPad" class="active" style="padding:5px 9px;font-size:11px;">PAD</button>
+          <button id="outSpk" style="padding:5px 9px;font-size:11px;">SPK</button>
+          <button id="outBoth" style="padding:5px 9px;font-size:11px;">+2</button>
         </div>
 
-        <!-- Live SPU IMU Sensor -->
-        <div class="sensor-tile">
-          <div class="between">
-            <div style="flex:1;min-width:0;">
-              <div class="between">
-                <span class="mono" style="font-size:11px;color:var(--muted);">🧭 SPU GYRO & G-LOAD</span>
-                <span id="knockBadge" class="knock-badge mono">QUIET</span>
-              </div>
-              <div id="liveImuTilt" class="mono" style="font-size:12px;font-weight:700;margin-top:4px;">Roll: 0.0° · Pitch: 0.0°</div>
-              <div id="liveImuRaw" class="mono" style="font-size:10px;color:var(--muted);margin-top:2px;">G-Load: 0% · Bank: 0.00</div>
-            </div>
-            <div class="imu-level">
-              <div class="imu-cross"></div>
-              <div class="imu-cross-v"></div>
-              <div id="imuBall" class="imu-ball"></div>
+        <button id="btnDrawer" class="btn" style="padding:6px 10px;">⚙</button>
+      </div>
+    </header>
+
+    <!-- Collapsible Clean Utility Drawer (Mixer / Lid / CPU / Presets) -->
+    <section id="utilityDrawer" class="stage drawer">
+      <div class="grid-2">
+        <div>
+          <div class="between" style="margin-bottom:10px;">
+            <span style="font-weight:600;">7-Band Sound Mixer</span>
+            <div class="row">
+              <button id="btnCpuAuto" class="btn">CPU Auto: OFF</button>
+              <button id="btnExternal" class="btn">Built-in Pad</button>
             </div>
           </div>
+          <div id="mixerRows"></div>
+        </div>
+
+        <div>
+          <div class="between" style="margin-bottom:10px;">
+            <span style="font-weight:600;">Кришка &amp; Шоу-пресети</span>
+            <button id="btnLidZero" class="btn">Zero θ₀</button>
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <button id="lidAuto" class="btn sky">Auto</button>
+            <button id="lidSpring" class="btn">Spring</button>
+            <button id="lidFixed" class="btn">Fixed</button>
+            <button id="lidCord" class="btn">Cord</button>
+            <button id="lidOff" class="btn">OFF</button>
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <button data-preset="valkyries" class="btn">Valkyries</button>
+            <button data-preset="scifi" class="btn">Sci-Fi</button>
+            <button data-preset="scifi-low" class="btn">Sci-Fi Low</button>
+            <button data-preset="sweep" class="btn">Sweep</button>
+          </div>
+          <div class="row">
+            <button data-signal="build-ok" class="btn start">Build OK</button>
+            <button data-signal="build-fail" class="btn stop">Fail</button>
+            <button data-signal="needs-input" class="btn amber">Ping</button>
+            <button data-signal="tick" class="btn">Tick</button>
+          </div>
         </div>
       </div>
-      <div class="between" style="margin-top:7px;gap:8px;flex-wrap:wrap;">
-        <div id="sensorsOut" class="mono" style="font-size:11px;color:var(--muted);">Чекаю телеметрію з MacBook... рухай кришку, тисни трекпад або нахиляй ноут!</div>
-        <div id="everydayToast" class="pill mono" style="color:#fde68a;border-color:rgba(245,158,11,0.35);display:none;"></div>
-      </div>
-    </div>
+    </section>
 
-    <!-- Navigation Tabs -->
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="engines">🏎️ Двигуни & КПП</button>
-      <button class="tab-btn" data-tab="everyday">⚡ Повсякденні дії</button>
-      <button class="tab-btn" data-tab="companion">🤖 WALL·E & EVE (Очі + Сенсори)</button>
-      <button class="tab-btn" data-tab="lab">🧪 BotLab (6 Міні-ігор)</button>
-      <button class="tab-btn" data-tab="mixer">🎛️ Мікшер & Пресети</button>
-    </div>
+    <div id="errBox" class="err-box"></div>
 
-    <div id="errBox" class="error-banner" style="display:none;"></div>
-
-    <!-- TAB 1: ENGINES & GEARBOX -->
+    <!-- TAB 1: ENGINE -->
     <section id="tab-engines" class="tab-panel active">
-      <div class="card">
-        <div id="fsmStrip" class="row" style="justify-content:flex-start;margin-bottom:8px;gap:5px;"></div>
-        <canvas id="engineCanvas"></canvas>
-        <div class="grid-5" style="margin-top:10px;">
-          <div class="stat-box"><div class="stat-label">Тахометр</div><div class="stat-val mono"><span id="statRpm">0</span> <small style="font-size:11px;color:var(--muted)">RPM</small></div></div>
-          <div class="stat-box"><div class="stat-label">Звук / Мотор</div><div class="stat-val mono"><span id="statHz">54</span> <small style="font-size:11px;color:var(--muted)">Hz</small></div></div>
-          <div class="stat-box"><div class="stat-label">Газ / Boost</div><div class="stat-val mono"><span id="statGas">0%</span> <small id="statBoost" style="font-size:12px;color:var(--sky)">+0%</small></div></div>
-          <div class="stat-box"><div class="stat-label">КПП (6-Speed)</div><div class="stat-val mono"><span id="statGear">G1</span> <small id="statGearMode" style="font-size:11px;color:var(--muted)">AUTO</small></div></div>
-          <div class="stat-box"><div class="stat-label">Специфіка такту</div><div id="statInterval" class="mono" style="font-size:11px;font-weight:700;margin-top:4px;">—</div><div id="statNote" style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div></div>
+      <div class="stage">
+        <div class="canvas-wrap">
+          <canvas id="engineCanvas"></canvas>
         </div>
-        <div id="ledBar" class="led-bar"></div>
-        <div class="row" style="gap:8px;margin-top:6px;">
-          <button id="btnStartStop" class="primary btn-lg">СТАРТ</button>
-          <button id="btnGasPedal" class="btn-lg">ТРИМАЙ ГАЗ (Hold)</button>
-          <button id="btnBlip" class="btn-lg">ПЕРЕГАЗОВКА (Blip)</button>
-          <button id="btnKill" class="btn-lg">KILL (Instant)</button>
-          <div class="row" style="margin-left:auto;gap:5px;">
-            <button id="btnGearAuto">AUTO</button>
-            <button id="btnGearManual">MANUAL</button>
-            <div id="gearButtons" class="row" style="gap:4px;"></div>
+
+        <div class="led-strip" id="ledBar"></div>
+
+        <div class="hero-metrics">
+          <div class="metric">
+            <div class="metric-k">Оберти</div>
+            <div class="metric-v mono"><span id="statRpm">0</span> <small>RPM</small></div>
           </div>
+          <div class="metric">
+            <div class="metric-k">Тон мотора</div>
+            <div class="metric-v mono"><span id="statHz">54</span> <small>Hz</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">Газ / Boost</div>
+            <div class="metric-v mono"><span id="statGas">0%</span> <small id="statBoost" style="color:var(--sky)">+0%</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">Трансмісія</div>
+            <div class="metric-v mono"><span id="statGear">G1</span> <small id="statFsm">OFF</small></div>
+          </div>
+        </div>
+
+        <div class="between" style="margin-top:14px;">
+          <div class="row">
+            <button id="btnStartStop" class="btn lg start">Завести</button>
+            <button id="btnGasPedal" class="btn lg">Тримай газ</button>
+            <button id="btnBlip" class="btn lg">Бліп</button>
+            <button id="btnKill" class="btn lg" title="Миттєва зупинка">Kill</button>
+          </div>
+          <div class="seg" id="gearSeg"></div>
         </div>
       </div>
 
       <div class="grid-2">
-        <div class="card">
+        <div class="glass-sub">
           <div class="between">
-            <span style="font-weight:700;">Force Touch & Дзеркало трекпада</span>
-            <span id="padPressureLabel" class="mono" style="color:var(--sky);font-weight:700;">P: 45%</span>
+            <span style="font-weight:600;">Сенсорна педаль &amp; Force Touch</span>
+            <span id="padPressureLabel" class="mono" style="color:var(--sky);font-size:11px;">0%</span>
           </div>
-          <div id="touchpad" class="touchpad" style="margin-top:8px;">
+          <div id="touchpad" class="force-pad">
             <div id="hwPuck" class="hw-puck"></div>
-            <div id="touchPuck" class="puck" style="left:50%;top:50%;width:36px;height:36px;"></div>
-            <div id="touchHud" class="mono" style="position:absolute;bottom:8px;left:10px;font-size:10px;color:var(--muted);">X:0.50 Y:0.50 · Дзеркалить реальний палець + клік мишею</div>
-          </div>
-          <div class="row" style="margin-top:8px;">
-            <span class="mono" style="font-size:11px;color:var(--muted);">Натиск:</span>
-            <input id="pressureSlider" type="range" min="0" max="100" value="45" style="flex:1;" />
-            <button id="btnPressureZero">0%</button>
+            <div id="touchPuck" class="puck" style="left:50%;top:50%;width:28px;height:28px;"></div>
           </div>
         </div>
 
-        <div class="card">
-          <div style="font-weight:700;">Idle (<span id="idleHzLabel">54</span> Hz) & Throttle (<span id="gasSliderLabel">0</span>%)</div>
-          <div style="margin-top:12px;">
-            <div class="between mono" style="font-size:11px;color:var(--muted);"><span>Холостий хід (30–140 Hz)</span></div>
+        <div class="glass-sub" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+          <div>
+            <div class="between" style="margin-bottom:6px;">
+              <span style="font-weight:600;">Холостий хід</span>
+              <span class="mono" style="color:var(--muted);font-size:11px;"><span id="idleHzLabel">54</span> Hz</span>
+            </div>
             <input id="idleSlider" type="range" min="30" max="140" value="54" />
           </div>
-          <div style="margin-top:14px;">
-            <div class="between mono" style="font-size:11px;color:var(--muted);"><span>Газ вручну (або увімкни Lid Spring зверху!)</span></div>
+          <div>
+            <div class="between" style="margin-bottom:6px;">
+              <span style="font-weight:600;">Дросель вручну</span>
+              <span class="mono" style="color:var(--muted);font-size:11px;"><span id="gasSliderLabel">0</span>%</span>
+            </div>
             <input id="gasSlider" type="range" min="0" max="100" value="0" />
           </div>
-          <div class="mono" style="margin-top:14px;font-size:11px;color:var(--muted);">
-            Порада: на реальному MacBook погладь трекпад — зелений індикатор повторить рух і додасть Turbo Boost!
+          <div class="between" style="font-size:11px;color:var(--muted);">
+            <span id="statInterval" class="mono">90° Cross-Plane</span>
+            <span id="statNote">—</span>
           </div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="glass-sub">
         <div class="between">
-          <div style="font-weight:700;">Гараж двигунів (<span id="engineCount">19</span>)</div>
-          <div id="catTabs" class="row"></div>
+          <span style="font-weight:600;">Гараж (<span id="engineCount">19</span>)</span>
+          <div class="seg" id="catTabs"></div>
         </div>
-        <div id="engineGrid" class="grid-3" style="margin-top:10px;"></div>
+        <div id="engineGrid" class="garage-shelf"></div>
       </div>
     </section>
 
-    <!-- TAB 2: WALL-E & EVE -->
+    <!-- TAB 2: COMPANION -->
     <section id="tab-companion" class="tab-panel">
-      <div class="card">
-        <div class="between">
-          <div>
-            <div style="font-weight:700;font-size:14px;">EVE & WALL·E — Живі очі та голос трекпада</div>
-            <div class="mono" style="font-size:11px;color:var(--muted);">Погладь трекпад на MacBook або води по візору нижче — очі слідкують за пальцем, мружаться від натиску і співають!</div>
-          </div>
-          <div class="row">
+      <div class="stage">
+        <div class="between" style="margin-bottom:10px;">
+          <div class="seg">
             <button id="btnCompDuo" class="active">DUO</button>
             <button id="btnCompEve">EVE</button>
             <button id="btnCompWalle">WALL·E</button>
-            <button id="btnCompStop" class="danger">STOP</button>
           </div>
+          <button id="btnCompStop" class="btn stop">Сон</button>
         </div>
 
-        <canvas id="eyesCanvas" style="margin-top:10px;"></canvas>
+        <div class="canvas-wrap">
+          <canvas id="eyesCanvas"></canvas>
+        </div>
 
-        <div class="row" style="margin-top:10px;gap:8px;">
-          <button class="active" data-comp-act="greet">👋 Вітання (Chime / Ta-da)</button>
-          <button class="active" data-comp-act="giggle">😄 Сміх EVE (G-Pentatonic)</button>
-          <button class="amber" data-comp-act="crunch">📦 WALL·E Хрум-куб (Crunch)</button>
-          <button class="active" data-comp-act="scan">🔍 Сканування (Directive Sweep)</button>
-          <button id="btnCompPetPulse">✨ Погладити зараз</button>
+        <div class="between" style="margin-top:12px;">
+          <div class="row">
+            <button class="btn sky" data-comp-act="greet">Привіт</button>
+            <button class="btn sky" data-comp-act="giggle">Сміх EVE</button>
+            <button class="btn amber" data-comp-act="crunch">Хрум WALL·E</button>
+            <button class="btn sky" data-comp-act="scan">Скан</button>
+            <button id="btnCompPetPulse" class="btn">Погладити</button>
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--muted);">Води по візору чи тачпаду, тисни сильніше, нахиляй Mac</span>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: BOTLAB GAMES -->
+    <!-- TAB 3: BOTLAB -->
     <section id="tab-lab" class="tab-panel">
-      <div class="card">
-        <div class="between">
-          <div>
-            <div style="font-weight:700;font-size:14px;">BotLab — 6 тактильних міні-ігор з сенсорами MacBook</div>
-            <div id="labSubtitle" class="mono" style="font-size:11px;color:var(--muted);">Обери режим — грай реальною кришкою, нахилом корпуса, постукуванням або прямо на полотні!</div>
+      <div class="stage">
+        <div class="between" style="margin-bottom:10px;">
+          <div class="seg" id="labModeButtons">
+            <button data-lab="safe" class="active">Сейф</button>
+            <button data-lab="airlock">Шлюз</button>
+            <button data-lab="level">Рівень</button>
+            <button data-lab="radar">Радар</button>
+            <button data-lab="accordion">Акордеон</button>
+            <button data-lab="typewriter">Друкарка</button>
           </div>
           <div class="row">
-            <button id="btnLabStrike" class="amber">💥 Постукати (Strike)</button>
-            <button id="btnLabReset">🔄 Скинути</button>
-            <button id="btnLabStop" class="danger">STOP LAB</button>
+            <button id="btnLabStrike" class="btn amber">Стук</button>
+            <button id="btnLabReset" class="btn">Скид</button>
+            <button id="btnLabStop" class="btn stop">Стоп</button>
           </div>
         </div>
 
-        <div class="row" id="labModeButtons" style="margin-top:10px;">
-          <button data-lab="safe" class="active">🔐 Фіджет-сейф</button>
-          <button data-lab="airlock">🚪 Шлюз (Кришка)</button>
-          <button data-lab="level">📐 Рівень (Гіроскоп)</button>
-          <button data-lab="radar">🌱 Пошук рослини</button>
-          <button data-lab="accordion">🪗 Акордеон</button>
-          <button data-lab="typewriter">⌨️ Друкарська машинка</button>
+        <div class="canvas-wrap">
+          <canvas id="labCanvas"></canvas>
         </div>
 
-        <canvas id="labCanvas" style="margin-top:10px;"></canvas>
-
-        <div class="grid-2" style="margin-top:10px;">
-          <div class="subcard">
-            <div class="between mono" style="font-size:11px;color:var(--muted);">
-              <span>Віртуальна кришка / Міхи (якщо тестуєш з телефону)</span>
+        <div class="between" style="margin-top:12px;">
+          <div style="flex:1;min-width:220px;">
+            <div class="between mono" style="font-size:11px;color:var(--muted);margin-bottom:6px;">
+              <span>Віртуальна кришка / міхи</span>
               <span id="labLidReadout">110°</span>
             </div>
-            <input id="labLidSlider" type="range" min="55" max="140" value="110" style="margin-top:6px;" />
+            <input id="labLidSlider" type="range" min="55" max="140" value="110" />
           </div>
-          <div class="subcard">
-            <div class="between mono" style="font-size:11px;color:var(--muted);">
-              <span>Стан BotLab</span>
-              <span id="labStatusPill" class="pill">STANDBY</span>
-            </div>
-            <div id="labTelemetry" class="mono" style="font-size:12px;margin-top:6px;">Обери режим вище або тапни Strike!</div>
-          </div>
+          <div id="labTelemetry" class="mono" style="font-size:11px;color:var(--muted);">Обери експеримент або похитай Mac</div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: MIXER & SHOW PRESETS -->
-    <section id="tab-mixer" class="tab-panel">
-      <div class="grid-2">
-        <div class="card">
-          <div style="font-weight:700;margin-bottom:8px;">7-Band Sound Layer Mixer</div>
-          <div id="mixerRows"></div>
-        </div>
-        <div class="card">
-          <div style="font-weight:700;margin-bottom:8px;">Шоу-пресети & Сигнали</div>
-          <div class="row" style="margin-bottom:10px;">
-            <button data-preset="valkyries">🎻 Valkyries</button>
-            <button data-preset="scifi">🛸 Sci-Fi</button>
-            <button data-preset="scifi-low">🔊 Sci-Fi Low</button>
-            <button data-preset="sweep">🌊 Sweep 100–4kHz</button>
-          </div>
-          <div style="font-weight:700;margin:12px 0 8px;">Короткі тактильні сигнали</div>
-          <div class="row">
-            <button data-signal="build-ok" class="primary">✅ Build OK</button>
-            <button data-signal="build-fail" class="danger">❌ Build Fail</button>
-            <button data-signal="needs-input" class="amber">💬 Needs Input</button>
-            <button data-signal="tick">⏱️ Tick</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: EVERYDAY SCENARIOS -->
+    <!-- TAB 4: EVERYDAY MAC SENSORS -->
     <section id="tab-everyday" class="tab-panel">
-      <div class="card">
-        <div class="between">
+      <div class="stage">
+        <div class="between" style="margin-bottom:14px;">
           <div>
-            <div style="font-weight:700;font-size:14px;">⚡ Повсякденний Mac — як сенсори оживляють звичайні дії</div>
-            <div class="mono" style="font-size:11px;color:var(--muted);">Працює фоново на реальному залізі або тестується миттєво кнопками нижче.</div>
+            <div style="font-weight:600;font-size:15px;">Живий MacBook · Повсякденна взаємодія</div>
+            <div style="font-size:12px;color:var(--muted);">Повний контроль над кришкою, гіроскопом, живленням і тихим фоновим режимом.</div>
           </div>
-          <span id="powerStatusLarge" class="pill mono on">🔌 AC Power · 100%</span>
+          <div class="row">
+            <button id="btnStandbyHaptics" class="btn" title="Якщо OFF — у режимі очікування тачпад ніколи не клацає сам по собі">Фоновий тачпад у спокої: OFF</button>
+            <button id="btnSensorsStream" class="btn sky">25Hz Потік: ON</button>
+          </div>
         </div>
 
-        <div class="grid-3" style="margin-top:12px;">
-          <div class="subcard">
-            <div style="font-weight:700;">🚀 Відкриття кришки / Старт</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Відкриття кришки (&gt; 38° чи швидкий потяг) крутить стартер і виходить на холостий хід або пробуджує WALL·E/EVE.</p>
-            <button data-sim="wake" class="primary">Тест: Відкриття / Wake</button>
+        <div class="grid-3">
+          <div class="glass-sub">
+            <div class="between"><strong>Відкриття кришки</strong><span id="evLidVal" class="mono" style="color:var(--sky)">—°</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Підйом &gt;38° або різкий рух заводить двигун чи будить роботів.</p>
+            <button data-sim="wake" class="btn start">Тест Wake</button>
           </div>
 
-          <div class="subcard">
-            <div style="font-weight:700;">😴 Закриття кришки / Вимкнення</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Закриття кришки (&lt; 22°), сон чи вимкнення Mac дає впізнаваний спуск обертів з компресією та дожигом глушника.</p>
-            <button data-sim="shutdown" class="danger">Тест: Закриття / Shutdown</button>
+          <div class="glass-sub">
+            <div class="between"><strong>Закриття / Вимкнення</strong><span class="mono" style="color:var(--muted)">Coast-Down</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Закриття &lt;22° або сон дає реалістичне спадання обертів та видих.</p>
+            <button data-sim="shutdown" class="btn stop">Тест Shutdown</button>
           </div>
 
-          <div class="subcard">
-            <div style="font-weight:700;">🧭 Гіроскоп: нахил і повороти</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Нахил ноутбука вбік перекидає навантаження між банками циліндрів L/R і піднімає турбо-буст при проходженні віражів.</p>
-            <button data-sim="gyro-tilt" class="active">Тест: Нахил 26°</button>
+          <div class="glass-sub">
+            <div class="between"><strong>Гіроскоп G-Load</strong><span id="evGyroVal" class="mono" style="color:var(--emerald)">0%</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Нахил зміщує баланс банок L/R у двигуні та горизонт у роботів.</p>
+            <button data-sim="gyro-tilt" class="btn sky">Тест Нахил 26°</button>
           </div>
 
-          <div class="subcard">
-            <div style="font-weight:700;">👆 Сила натиску (Force Click)</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Легкий дотик — легке муркотіння/свіст, сильний натиск (Force Click) — перегазовка/турбо-удар або плазмовий розряд EVE.</p>
-            <button data-sim="force-click" class="active">Тест: Force Click (95%)</button>
+          <div class="glass-sub">
+            <div class="between"><strong>Сила Force Click</strong><span id="evTouchVal" class="mono" style="color:var(--amber)">0%</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Тільки затиск глибокого кліку — ніяких фальшивих спрацьовувань від пальця.</p>
+            <button data-sim="force-click" class="btn sky">Тест Force Click</button>
           </div>
 
-          <div class="subcard">
-            <div style="font-weight:700;">🔌 MagSafe / Зарядка & Батарея</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Підключення кабелю зарядки автоматично вітається фірмовим акордом WALL·E / перегазовкою; зняття — коротким кліком.</p>
+          <div class="glass-sub">
+            <div class="between"><strong>MagSafe / Батарея</strong><span id="evPowerVal" class="mono" style="color:var(--emerald)">AC</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Живий статус живлення з `pmset`: вітальний акорд при підключенні.</p>
             <div class="row">
-              <button data-sim="charger-in" class="primary">🔌 Вставив</button>
-              <button data-sim="charger-out">🔋 Вийняв</button>
+              <button data-sim="charger-in" class="btn start">Підключити</button>
+              <button data-sim="charger-out" class="btn">Зняти</button>
             </div>
           </div>
 
-          <div class="subcard">
-            <div style="font-weight:700;">⚡ Збірка коду (CPU Spike) & Стук</div>
-            <p style="margin:6px 0 10px;color:var(--muted);font-size:12px;">Під час важкої компіляції мотор розганяється слідом за CPU і перемикає передачі, а завершення б'є сигнал Build OK.</p>
+          <div class="glass-sub">
+            <div class="between"><strong>Збірка коду / Стук</strong><span class="mono" style="color:var(--amber)">CPU &amp; IMU</span></div>
+            <p style="margin:8px 0 12px;color:var(--muted);font-size:12px;">Сплеск CPU розганяє двигун під навантаженням і б'є Build OK.</p>
             <div class="row">
-              <button data-sim="cpu-spike" class="amber">⚡ CPU Spike</button>
-              <button data-sim="knock">🔨 Стук по корпусу</button>
+              <button data-sim="cpu-spike" class="btn amber">CPU Spike</button>
+              <button data-sim="knock" class="btn">Стук</button>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="between">
-          <div style="font-weight:700;">📜 Журнал реальних сенсорів та дій наживо</div>
-          <span class="mono" style="font-size:11px;color:var(--muted);">Оновлюється автоматично (кришка, гіроскоп, Force Touch, живлення)</span>
-        </div>
-        <div id="everydayFeed" class="mono" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
-          <div style="color:var(--muted);font-size:11px;">Натисни на тестову дію вище або поворуши реальний MacBook / трекпад!</div>
         </div>
       </div>
     </section>
+
+    <div class="toast-bar">
+      <span id="toastText" class="toast-pill mono"></span>
+      <span id="sensorsFoot" class="mono" style="margin-left:auto;"></span>
+    </div>
   </div>
 
   <script>
     const MIXER_BANDS = [
-      { id: "tick", label: "Combustion Tick" },
-      { id: "fundamental", label: "Fundamental F₀" },
-      { id: "h2", label: "2nd Harmonic" },
-      { id: "h3", label: "3rd Harmonic" },
-      { id: "turbo", label: "Turbo Spool" },
-      { id: "overrun", label: "Overrun Pops" },
-      { id: "master", label: "Master Gain" },
+      { id: "tick", label: "Tick" },
+      { id: "fundamental", label: "Fund F₀" },
+      { id: "h2", label: "H2" },
+      { id: "h3", label: "H3" },
+      { id: "turbo", label: "Turbo" },
+      { id: "overrun", label: "Overrun" },
+      { id: "master", label: "Master" },
     ];
-    const FSM_STATES = ["OFF", "CRANKING", "CATCH", "IDLE", "RUNNING", "REV_LIMIT", "STOPPING"];
-    const CATS = ["ALL", "MUSCLE", "EURO", "EXOTIC", "JDM"];
-    const LAB_DESCS = {
-      safe: "Крути сейф нахилом корпуса або мишею по колу до клацання замка (3 етапи)!",
-      airlock: "Рухай кришку MacBook (або слайдер нижче) — 10° фіксатори і герметизація шлюзу!",
-      level: "Вирівняй бульбашку гіроскопа в центр зеленого кола!",
-      radar: "Води пальцем по трекпаду — чим ближче до рослини, тим частіший сонар!",
-      accordion: "Накачуй повітря кришкою або слайдером і тисни акорди!",
-      typewriter: "Натискай клавіші на клавіатурі або постукуй по корпусу MacBook (Strike)!",
-    };
+    const CATS = ["ALL", "V8 & W8", "V10", "V12 & W12", "4-5 cyl", "6 cyl & Rotary"];
 
     let engines = [];
     let selectedCategory = "ALL";
     let padDown = false;
     let padPos = { x: 0.5, y: 0.5 };
-    let padPressure = 0.45;
+    let padPressure = 0.0;
     let latestTick = null;
     let latestLab = null;
     let knockFlashUntil = 0;
+    let toastTimer = null;
 
     let state = {
       running: false,
@@ -559,19 +627,17 @@
       mixer: {},
       cpuAuto: false,
       cpuLoad: 0,
-      agentsMode: false,
-      activeAgents: 0,
       companion: null,
-      lastCompanionAction: null,
       labKind: null,
       labState: null,
       lidMode: "auto",
       lidZeroDeg: null,
       gyroActive: true,
       everydayAuto: true,
+      standbyHaptics: false,
+      audioOut: "pad",
       gyroStats: { load: 0, bias: 0 },
-      power: { onAC: true, percent: 100, source: "AC Power" },
-      everydayLog: [],
+      power: { onAC: true, percent: 100, source: "AC" },
       sensorsEnabled: true,
       sensors: {
         lid: { connected: false, angleDeg: null, vel: 0 },
@@ -582,16 +648,70 @@
       lastError: null,
     };
 
-    // Eye animation state
-    const eyeAnim = {
-      char: "duo",
-      mood: "idle",
-      moodUntil: 0,
-      lookX: 0,
-      lookY: 0,
-      squish: 0,
-      blink: 0,
-      nextBlink: 2500,
+    const eyeAnim = { char: "duo", mood: "idle", moodUntil: 0, lookX: 0, lookY: 0, squish: 0, blink: 0, nextBlink: 2500 };
+
+    // Lightweight Browser WebAudio Synth for SPK / +2 output (works cleanly on iPhone / Speakers)
+    const WebSynth = {
+      ctx: null,
+      osc: null,
+      gain: null,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        return this.ctx;
+      },
+      updateEngine(active, hz, gas) {
+        if (state.audioOut === "pad" || !active || state.mode !== "engine-live") {
+          if (this.gain && this.ctx) this.gain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.05);
+          return;
+        }
+        const ctx = this.ensure();
+        if (!ctx) return;
+        if (!this.osc) {
+          this.osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.value = 480;
+          this.gain = ctx.createGain();
+          this.gain.gain.value = 0;
+          this.osc.type = "sawtooth";
+          this.osc.connect(filter);
+          filter.connect(this.gain);
+          this.gain.connect(ctx.destination);
+          this.osc.start();
+        }
+        this.osc.frequency.setTargetAtTime(Math.max(36, Math.min(240, hz * 0.72)), ctx.currentTime, 0.04);
+        this.gain.gain.setTargetAtTime(0.03 + gas * 0.09, ctx.currentTime, 0.04);
+      },
+      tone(freqs, dur = 0.14, type = "sine", vol = 0.08) {
+        if (state.audioOut === "pad") return;
+        const ctx = this.ensure();
+        if (!ctx) return;
+        let t = ctx.currentTime;
+        freqs.forEach((f, idx) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.connect(g);
+          g.connect(ctx.destination);
+          o.start(t);
+          o.stop(t + dur + 0.02);
+          t += dur * (idx === freqs.length - 1 ? 0 : 0.85);
+        });
+      },
+      companionCue(act) {
+        if (act === "giggle") this.tone([784, 880, 988, 1175], 0.09, "sine", 0.09);
+        else if (act === "crunch") this.tone([180, 140, 220], 0.11, "triangle", 0.11);
+        else if (act === "scan") this.tone([660, 988], 0.16, "sine", 0.07);
+        else this.tone([740, 659, 587, 784], 0.13, "sine", 0.08);
+      }
     };
 
     async function api(url, body) {
@@ -610,79 +730,90 @@
       renderUI();
     }
 
-    // Tab switching
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.onclick = () => {
-        const t = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    function showToast(text) {
+      const el = document.getElementById("toastText");
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
+    }
+
+    // Navigation
+    document.querySelectorAll("nav.seg button").forEach((b) => {
+      b.onclick = () => {
+        const t = b.dataset.tab;
+        document.querySelectorAll("nav.seg button").forEach((x) => x.classList.toggle("active", x === b));
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${t}`));
         if (t === "companion" && state.mode !== "companion") {
           api("/api/companion", { character: eyeAnim.char, action: "greet" });
+          WebSynth.companionCue("greet");
         } else if (t === "lab" && state.mode !== "lab") {
           api("/api/lab", { kind: state.labKind || "safe" });
         }
       };
     });
 
-    function buildStaticControls() {
+    function buildControls() {
       const ledBar = document.getElementById("ledBar");
       ledBar.innerHTML = "";
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 20; i++) {
         const d = document.createElement("div");
         d.className = "led";
         ledBar.appendChild(d);
       }
-      const fsmStrip = document.getElementById("fsmStrip");
-      fsmStrip.innerHTML = "";
-      FSM_STATES.forEach((s) => {
-        const sp = document.createElement("span");
-        sp.className = "pill mono";
-        sp.id = `fsm-${s}`;
-        sp.textContent = s;
-        fsmStrip.appendChild(sp);
-      });
-      const gearBtns = document.getElementById("gearButtons");
-      gearBtns.innerHTML = "";
+
+      const gearSeg = document.getElementById("gearSeg");
+      gearSeg.innerHTML = "";
       for (let g = 1; g <= 6; g++) {
         const b = document.createElement("button");
         b.id = `gear-${g}`;
         b.className = "mono";
+        b.style.padding = "5px 9px";
         b.textContent = String(g);
         b.onclick = () => api("/api/gear", { gear: g });
-        gearBtns.appendChild(b);
+        gearSeg.appendChild(b);
       }
+      const ga = document.createElement("button");
+      ga.id = "gear-auto";
+      ga.className = "mono";
+      ga.style.padding = "5px 9px";
+      ga.textContent = "A";
+      ga.onclick = () => api("/api/gear", { gear: "auto" });
+      gearSeg.appendChild(ga);
+
       const mix = document.getElementById("mixerRows");
       mix.innerHTML = "";
       MIXER_BANDS.forEach((b) => {
-        const row = document.createElement("div");
-        row.className = "row";
-        row.style.margin = "7px 0";
-        row.innerHTML = `
-          <span style="width:125px;font-size:12px;">${b.label}</span>
+        const r = document.createElement("div");
+        r.className = "row";
+        r.style.margin = "7px 0";
+        r.innerHTML = `
+          <span class="mono" style="width:68px;font-size:11px;color:var(--muted);">${b.label}</span>
           <input id="mx-${b.id}" type="range" min="0" max="150" value="100" style="flex:1;" />
-          <span id="mxv-${b.id}" class="mono" style="width:38px;text-align:right;font-size:11px;color:var(--muted);">100%</span>
-          <button id="mxm-${b.id}" class="mono" style="font-size:10px;padding:4px 8px;">MUTE</button>
+          <span id="mxv-${b.id}" class="mono" style="width:36px;text-align:right;font-size:11px;color:var(--muted);">100%</span>
+          <button id="mxm-${b.id}" class="btn mono" style="padding:3px 7px;font-size:10px;">M</button>
         `;
-        mix.appendChild(row);
-        row.querySelector(`#mx-${b.id}`).oninput = (e) => {
-          const val = Number(e.target.value) / 100;
+        mix.appendChild(r);
+        r.querySelector(`#mx-${b.id}`).oninput = (e) => {
           document.getElementById(`mxv-${b.id}`).textContent = `${e.target.value}%`;
-          api("/api/mixer", { band: b.id, gain: val });
+          api("/api/mixer", { band: b.id, gain: Number(e.target.value) / 100 });
         };
-        row.querySelector(`#mxm-${b.id}`).onclick = () => {
-          const cur = state.mixer?.[b.id]?.muted ?? false;
-          api("/api/mixer", { band: b.id, muted: !cur });
+        r.querySelector(`#mxm-${b.id}`).onclick = () => {
+          api("/api/mixer", { band: b.id, muted: !(state.mixer?.[b.id]?.muted ?? false) });
         };
       });
+
       const catTabs = document.getElementById("catTabs");
       catTabs.innerHTML = "";
       CATS.forEach((c) => {
         const b = document.createElement("button");
         b.className = c === selectedCategory ? "active" : "";
-        b.textContent = c;
+        b.style.padding = "4px 9px";
+        b.style.fontSize = "11px";
+        b.textContent = c === "ALL" ? "Усі" : c;
         b.onclick = () => {
           selectedCategory = c;
-          Array.from(catTabs.children).forEach((el) => el.classList.toggle("active", el.textContent === c));
+          Array.from(catTabs.children).forEach((x) => x.classList.toggle("active", x === b));
           renderGarage();
         };
         catTabs.appendChild(b);
@@ -695,17 +826,17 @@
       document.getElementById("engineCount").textContent = String(engines.length);
       grid.innerHTML = "";
       list.forEach((e) => {
-        const btn = document.createElement("button");
-        btn.className = `engine-btn ${e.id === state.engineId ? "selected" : ""}`;
-        btn.innerHTML = `
-          <div class="between" style="width:100%;">
-            <span style="font-weight:700;">${e.name}</span>
-            <span class="mono" style="font-size:10px;color:var(--amber);">${e.cylinders} CYL · ${e.defaultIdleHz} Hz</span>
-          </div>
-          <div style="font-size:11px;color:var(--muted);">${e.intervalLabel} — ${e.characterNote}</div>
+        const b = document.createElement("button");
+        b.className = `eng-pill ${e.id === state.engineId ? "selected" : ""}`;
+        b.innerHTML = `
+          <div class="between"><strong style="font-size:12px;">${e.shortName}</strong><span class="mono" style="font-size:10px;color:var(--amber);">${e.cylinders}C · ${e.defaultIdleHz}Hz</span></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.intervalLabel}</div>
         `;
-        btn.onclick = () => api("/api/start", { engineId: e.id, idleHz: e.defaultIdleHz, gas: state.gas });
-        grid.appendChild(btn);
+        b.onclick = () => {
+          WebSynth.ensure();
+          api("/api/start", { engineId: e.id, idleHz: e.defaultIdleHz, gas: state.gas });
+        };
+        grid.appendChild(b);
       });
     }
 
@@ -714,36 +845,30 @@
       const lid = s.lid || {};
       const touch = s.touch || {};
       const imu = s.imu || {};
+      const gs = state.gyroStats || { load: 0, bias: 0 };
 
-      // Lid
-      const degTxt = lid.connected && typeof lid.angleDeg === "number" ? `${lid.angleDeg.toFixed(1)}°` : "N/A";
-      document.getElementById("liveLidDeg").textContent = degTxt + (state.lidZeroDeg != null ? ` (θ₀:${state.lidZeroDeg}°)` : "");
-      document.getElementById("liveLidVel").textContent = `${Number(lid.vel || 0).toFixed(0)}°/s`;
-      const lidPct = typeof lid.angleDeg === "number" ? Math.min(100, Math.max(0, ((lid.angleDeg - 40) / 100) * 100)) : 0;
-      document.getElementById("liveLidBar").style.width = `${lidPct}%`;
+      const degTxt = lid.connected && typeof lid.angleDeg === "number" ? `${Math.round(lid.angleDeg)}°` : "—°";
+      document.getElementById("pillLid").textContent = `∠ ${degTxt}`;
+      document.getElementById("pillLid").className = "micro-pill " + (state.lidMode !== "off" ? "lit" : "");
+      document.getElementById("evLidVal").textContent = degTxt;
 
-      ["auto", "off", "spring", "fixed", "cord"].forEach((m) => {
-        const id = "lid" + m[0].toUpperCase() + m.slice(1);
-        const el = document.getElementById(id);
-        if (el) el.className = state.lidMode === m ? "active" : "";
-      });
+      const roll = Number(imu.roll || 0);
+      document.getElementById("pillGyro").textContent = `⇄ ${roll.toFixed(1)}°`;
+      document.getElementById("pillGyro").className = "micro-pill " + (state.gyroActive ? (gs.load > 0.12 ? "hit" : "lit") : "");
+      document.getElementById("evGyroVal").textContent = `${Math.round((gs.load || 0) * 100)}%`;
 
-      // Touchpad real hardware mirror
-      const pNorm = touch.down ? Math.min(100, Math.round(((touch.size || 0.5) / 1.4) * 100)) : 0;
-      const tier = !touch.down ? "Спокій" : pNorm >= 76 ? "FORCE CLICK!" : pNorm >= 40 ? "Розгін (Spool)" : "Легкий дотик (Purr)";
-      const tb = document.getElementById("liveTouchBadge");
-      tb.textContent = touch.down ? `${pNorm}% · ${pNorm >= 76 ? "FORCE!" : "DOWN"}` : (touch.devices ? "READY" : "OFF");
-      tb.className = "knock-badge mono" + (touch.down ? " hit" : "");
-      document.getElementById("liveTouchBar").style.width = `${pNorm}%`;
-      document.getElementById("liveTouchXY").textContent = `X: ${Number(touch.x ?? 0.5).toFixed(2)} · Y: ${Number(touch.y ?? 0.5).toFixed(2)}`;
-      document.getElementById("liveTouchSize").textContent = `Force: ${pNorm}% · ${tier}`;
+      const pw = state.power || { onAC: true, percent: 100 };
+      document.getElementById("pillPower").textContent = `${pw.onAC ? "⚡" : "🔋"} ${pw.percent ?? 100}%`;
+      document.getElementById("evPowerVal").textContent = `${pw.percent ?? 100}% ${pw.onAC ? "AC" : "BAT"}`;
 
+      const pNorm = touch.down ? Math.min(100, Math.round((Math.max(0, (touch.size || 0) - 0.35) / 1.35) * 100)) : 0;
+      document.getElementById("evTouchVal").textContent = touch.down ? `${pNorm}%` : "0%";
       const hwPuck = document.getElementById("hwPuck");
       if (touch.down) {
         hwPuck.style.display = "block";
         hwPuck.style.left = `${(touch.x ?? 0.5) * 100}%`;
         hwPuck.style.top = `${(1 - (touch.y ?? 0.5)) * 100}%`;
-        const sz = 14 + pNorm * 0.4;
+        const sz = 18 + pNorm * 0.45;
         hwPuck.style.width = `${sz}px`;
         hwPuck.style.height = `${sz}px`;
         eyeAnim.lookX = (touch.x - 0.5) * 2;
@@ -753,79 +878,27 @@
         hwPuck.style.display = "none";
       }
 
-      // IMU + Gyro load & bias
-      const roll = Number(imu.roll || 0), pitch = Number(imu.pitch || 0);
-      const gs = state.gyroStats || { load: 0, bias: 0 };
-      document.getElementById("liveImuTilt").textContent = imu.active ? `Roll: ${roll.toFixed(1)}° · Pitch: ${pitch.toFixed(1)}°` : "SPU: standby";
-      document.getElementById("liveImuRaw").textContent = `G-Load: ${Math.round((gs.load || 0) * 100)}% · Bank L/R: ${Number(gs.bias || 0).toFixed(2)}`;
-      const bx = 50 + Math.max(-42, Math.min(42, roll * 1.4));
-      const by = 50 + Math.max(-42, Math.min(42, pitch * 1.4));
-      const ball = document.getElementById("imuBall");
-      ball.style.left = `${bx}%`;
-      ball.style.top = `${by}%`;
-
-      const kb = document.getElementById("knockBadge");
-      const hit = Date.now() < knockFlashUntil;
-      kb.textContent = hit ? "KNOCK!" : (imu.active ? "LIVE" : "IDLE");
-      kb.className = "knock-badge mono" + (hit ? " hit" : "");
-
-      const anyLive = lid.connected || touch.devices > 0 || imu.active;
-      if (anyLive) {
-        document.getElementById("sensorsOut").textContent =
-          `LIVE 25Hz · Lid: ${lid.angleDeg ?? "?"}° · Trackpad: ${touch.down ? "TOUCHING" : "ready"} (${touch.devices} dev) · IMU: ${imu.active ? "STREAMING NO-SUDO" : "off"}`;
-      }
+      const knock = Date.now() < knockFlashUntil;
+      document.getElementById("sensorsFoot").textContent =
+        `${lid.connected ? "LID" : "—"} · ${touch.devices ? "PAD" : "—"} · ${imu.active ? "IMU" : "—"}${knock ? " · KNOCK" : ""}`;
     }
 
     function renderUI() {
       const running = state.running;
-      const spec = state.spec || engines.find((e) => e.id === state.engineId) || { shortName: "V8", intervalLabel: "—", characterNote: "—" };
+      const spec = state.spec || engines.find((e) => e.id === state.engineId) || { shortName: "Muscle V8", intervalLabel: "90° Cross-Plane", specNote: "—" };
       const dot = document.getElementById("statusDot");
-      dot.className = "dot " + (state.mode === "engine-live" ? "live" : state.mode === "companion" ? "sky" : state.mode === "lab" ? "amber" : "");
-      document.getElementById("headerTitle").textContent = running
-        ? `${state.mode.toUpperCase()} · ${state.mode === "engine-live" ? spec.shortName.toUpperCase() + " (" + state.rpm + " RPM)" : state.mode === "lab" ? (state.labKind || "LAB").toUpperCase() : (state.companion || "COMPANION").toUpperCase()}`
-        : "V8 TRACKPAD DECK · STANDBY";
+      dot.className = "pulse-dot " + (state.mode === "engine-live" ? "engine" : state.mode === "companion" ? "companion" : state.mode === "lab" ? "lab" : "");
+      document.getElementById("brandTitle").textContent = state.mode === "engine-live" ? spec.shortName : state.mode === "companion" ? (state.companion || "DUO").toUpperCase() : state.mode === "lab" ? `BotLab · ${(state.labKind || "safe").toUpperCase()}` : "HapticDeck";
+      document.getElementById("brandSub").textContent = running ? `${state.rpm} RPM · ${state.effectiveHz} Hz` : "STANDBY · QUIET";
 
-      document.getElementById("btnSensorsStream").className = state.sensorsEnabled ? "active" : "";
-      document.getElementById("btnSensorsStream").textContent = `25Hz Sensors: ${state.sensorsEnabled ? "ON" : "OFF"}`;
-      document.getElementById("btnGyro").className = state.gyroActive ? "active" : "";
-      document.getElementById("btnGyro").textContent = `Gyro Boost: ${state.gyroActive ? "ON" : "OFF"}`;
-      document.getElementById("btnEveryday").className = state.everydayAuto ? "active" : "";
-      document.getElementById("btnEveryday").textContent = `Живий Mac: ${state.everydayAuto ? "ON" : "OFF"}`;
+      document.getElementById("outPad").className = state.audioOut === "pad" ? "active" : "";
+      document.getElementById("outSpk").className = state.audioOut === "spk" ? "active" : "";
+      document.getElementById("outBoth").className = state.audioOut === "both" ? "active" : "";
 
-      const pw = state.power || { onAC: true, percent: 100, source: "AC Power" };
-      const pwText = `${pw.onAC ? "🔌" : "🔋"} ${pw.percent ?? 100}% ${pw.onAC ? "AC" : "Battery"}`;
-      document.getElementById("powerBadge").textContent = pwText;
-      document.getElementById("powerBadge").className = "pill mono" + (pw.onAC ? " on" : "");
-      const pwLarge = document.getElementById("powerStatusLarge");
-      if (pwLarge) {
-        pwLarge.textContent = `${pwText} (${pw.source || ""})`;
-        pwLarge.className = "pill mono" + (pw.onAC ? " on" : "");
-      }
-      renderEverydayFeed();
-
-      const cpuBtn = document.getElementById("btnCpuAuto");
-      cpuBtn.className = state.cpuAuto ? "active" : "";
-      cpuBtn.textContent = `CPU Auto: ${state.cpuAuto ? Math.round((state.cpuLoad || 0) * 100) + "%" : "OFF"}`;
-
-      const agBtn = document.getElementById("btnAgents");
-      agBtn.className = state.agentsMode ? "active" : "";
-      agBtn.textContent = `Agents=Cyls: ${state.agentsMode ? state.activeAgents + " run" : "OFF"}`;
-
-      const extBtn = document.getElementById("btnExternal");
-      extBtn.className = state.external ? "active" : "";
-      extBtn.textContent = state.external ? "External Trackpad" : "Built-in Trackpad";
-
-      FSM_STATES.forEach((s) => {
-        const el = document.getElementById(`fsm-${s}`);
-        if (el) el.className = "pill mono" + ((running && state.fsmState === s) || (!running && s === "OFF") ? " on" : "");
-      });
-
-      const redline = spec.redlineHz ? spec.redlineHz * 40 : 6500;
-      const rpmFrac = running && state.mode === "engine-live" ? Math.min(1, state.rpm / redline) : 0;
-      const litCount = Math.round(rpmFrac * 14);
+      const redline = spec.maxRpm || 6500;
+      const lit = running && state.mode === "engine-live" ? Math.round(Math.min(1, state.rpm / redline) * 20) : 0;
       Array.from(document.getElementById("ledBar").children).forEach((el, i) => {
-        if (i < litCount) el.className = "led " + (i >= 11 ? "on-r" : i >= 7 ? "on-a" : "on-g");
-        else el.className = "led";
+        el.className = i < lit ? ("led " + (i >= 16 ? "r" : i >= 11 ? "a" : "g")) : "led";
       });
 
       document.getElementById("statRpm").textContent = String(state.rpm || 0);
@@ -833,25 +906,20 @@
       document.getElementById("statGas").textContent = `${Math.round((state.gas || 0) * 100)}%`;
       document.getElementById("statBoost").textContent = `+${Math.round((state.boost || 0) * 100)}%`;
       document.getElementById("statGear").textContent = `G${state.gear || 1}`;
-      document.getElementById("statGearMode").textContent = String(state.gearMode || "auto").toUpperCase();
+      document.getElementById("statFsm").textContent = running ? state.fsmState : "OFF";
       document.getElementById("statInterval").textContent = spec.intervalLabel || "—";
-      document.getElementById("statNote").textContent = spec.characterNote || "—";
+      document.getElementById("statNote").textContent = spec.specNote || "—";
 
-      const startBtn = document.getElementById("btnStartStop");
-      if (state.running && state.mode === "engine-live") {
-        startBtn.className = "danger btn-lg";
-        startBtn.textContent = "СТОП (Зі скидом)";
-      } else {
-        startBtn.className = "primary btn-lg";
-        startBtn.textContent = "СТАРТ";
-      }
+      const stBtn = document.getElementById("btnStartStop");
+      stBtn.className = running && state.mode === "engine-live" ? "btn lg stop" : "btn lg start";
+      stBtn.textContent = running && state.mode === "engine-live" ? "Заглушити" : "Завести";
 
-      document.getElementById("btnGearAuto").className = state.gearMode === "auto" ? "active" : "";
-      document.getElementById("btnGearManual").className = state.gearMode === "manual" ? "active" : "";
       for (let g = 1; g <= 6; g++) {
-        const gb = document.getElementById(`gear-${g}`);
-        if (gb) gb.className = "mono" + (state.gear === g ? " active" : "");
+        const el = document.getElementById(`gear-${g}`);
+        if (el) el.className = "mono" + (state.gearMode === "manual" && state.gear === g ? " active" : "");
       }
+      const ga = document.getElementById("gear-auto");
+      if (ga) ga.className = "mono" + (state.gearMode === "auto" ? " active" : "");
 
       document.getElementById("idleSlider").value = String(Math.round(state.idleHz || 54));
       document.getElementById("idleHzLabel").textContent = String(Math.round(state.idleHz || 54));
@@ -865,244 +933,167 @@
         const val = document.getElementById(`mxv-${b.id}`);
         if (val) val.textContent = `${Math.round(cfg.gain * 100)}%`;
         const mb = document.getElementById(`mxm-${b.id}`);
-        if (mb) {
-          mb.className = cfg.muted ? "danger mono" : "mono";
-          mb.textContent = cfg.muted ? "MUTED" : "MUTE";
-        }
+        if (mb) mb.className = cfg.muted ? "btn stop mono" : "btn mono";
       });
 
-      // Companion active buttons
+      ["auto", "spring", "fixed", "cord", "off"].forEach((m) => {
+        const el = document.getElementById("lid" + m[0].toUpperCase() + m.slice(1));
+        if (el) el.className = "btn" + (state.lidMode === m ? " sky" : "");
+      });
+
+      document.getElementById("btnCpuAuto").textContent = `CPU Auto: ${state.cpuAuto ? Math.round((state.cpuLoad || 0) * 100) + "%" : "OFF"}`;
+      document.getElementById("btnCpuAuto").className = "btn" + (state.cpuAuto ? " sky" : "");
+      document.getElementById("btnExternal").textContent = state.external ? "External Pad" : "Built-in Pad";
+      document.getElementById("btnStandbyHaptics").textContent = `Фоновий тачпад у спокої: ${state.standbyHaptics ? "ON" : "OFF"}`;
+      document.getElementById("btnStandbyHaptics").className = "btn" + (state.standbyHaptics ? " amber" : "");
+      document.getElementById("btnSensorsStream").textContent = `25Hz Потік: ${state.sensorsEnabled ? "ON" : "OFF"}`;
+
       document.getElementById("btnCompDuo").className = eyeAnim.char === "duo" && state.mode === "companion" ? "active" : "";
       document.getElementById("btnCompEve").className = eyeAnim.char === "eve" && state.mode === "companion" ? "active" : "";
-      document.getElementById("btnCompWalle").className = eyeAnim.char === "walle" && state.mode === "companion" ? "amber" : "";
+      document.getElementById("btnCompWalle").className = eyeAnim.char === "walle" && state.mode === "companion" ? "active" : "";
 
-      // Lab buttons
       const lk = state.labKind || "safe";
       document.querySelectorAll("#labModeButtons button").forEach((b) => {
-        b.className = b.dataset.lab === lk && state.mode === "lab" ? "active" : "";
+        b.classList.toggle("active", b.dataset.lab === lk && state.mode === "lab");
       });
-      document.getElementById("labSubtitle").textContent = LAB_DESCS[lk] || "";
-      const pill = document.getElementById("labStatusPill");
-      pill.textContent = state.mode === "lab" ? `ACTIVE: ${lk.toUpperCase()}` : "STANDBY";
-      pill.className = "pill mono" + (state.mode === "lab" ? " on" : "");
 
       const errBox = document.getElementById("errBox");
-      if (state.lastError) {
-        errBox.style.display = "block";
-        errBox.textContent = state.lastError;
-      } else {
-        errBox.style.display = "none";
-      }
+      errBox.style.display = state.lastError ? "block" : "none";
+      errBox.textContent = state.lastError || "";
 
+      WebSynth.updateEngine(running, state.effectiveHz || state.idleHz, state.gas || 0);
       renderSensorsUI();
       renderGarage();
     }
 
-    // Wire Engine & Header controls
+    // Bindings
+    document.getElementById("btnDrawer").onclick = () => document.getElementById("utilityDrawer").classList.toggle("open");
+    document.getElementById("pillLid").onclick = () => document.getElementById("utilityDrawer").classList.toggle("open");
+    document.getElementById("pillGyro").onclick = () => api("/api/gyro-toggle", { enabled: !state.gyroActive });
+
+    document.getElementById("outPad").onclick = () => api("/api/audio-out", { audioOut: "pad" });
+    document.getElementById("outSpk").onclick = () => { WebSynth.ensure(); api("/api/audio-out", { audioOut: "spk" }); };
+    document.getElementById("outBoth").onclick = () => { WebSynth.ensure(); api("/api/audio-out", { audioOut: "both" }); };
+
     document.getElementById("btnStartStop").onclick = () => {
+      WebSynth.ensure();
       if (state.running && state.mode === "engine-live") api("/api/stop", {});
       else api("/api/start", { engineId: state.engineId, idleHz: state.idleHz, gas: state.gas, boost: state.boost });
     };
     document.getElementById("btnKill").onclick = () => api("/api/kill", {});
-    document.getElementById("btnBlip").onclick = () => api("/api/blip", {});
-    document.getElementById("btnGearAuto").onclick = () => api("/api/gear", { gear: "auto" });
-    document.getElementById("btnGearManual").onclick = () => api("/api/gear", { gear: state.gear || 1 });
+    document.getElementById("btnBlip").onclick = () => { WebSynth.ensure(); api("/api/blip", {}); };
     document.getElementById("btnCpuAuto").onclick = () => api("/api/cpu-auto", { enabled: !state.cpuAuto });
-    document.getElementById("btnAgents").onclick = () => api("/api/agents-mode", { enabled: !state.agentsMode });
     document.getElementById("btnExternal").onclick = () => api("/api/params", { external: !state.external });
+    document.getElementById("btnStandbyHaptics").onclick = () => api("/api/standby-haptics", { enabled: !state.standbyHaptics });
     document.getElementById("btnSensorsStream").onclick = () => api("/api/sensors-stream", { enabled: !state.sensorsEnabled });
-    document.getElementById("btnGyro").onclick = () => api("/api/gyro-toggle", { enabled: !state.gyroActive });
-    document.getElementById("btnEveryday").onclick = () => api("/api/everyday", { enabled: !state.everydayAuto });
-    document.getElementById("btnSensors").onclick = async () => {
-      const s = await api("/api/sensors");
-      document.getElementById("sensorsOut").textContent = s.lid
-        ? `PROBE · Lid: ${s.lid.connected ? (s.lid.angleDeg ?? "?") + "° (" + s.lid.status + ")" : "n/a"} · Touch: ${s.touch.devices} dev · IMU: ${s.imu.devices} dev [${s.imu.status}]`
-        : JSON.stringify(s);
-    };
-
-    ["auto", "off", "spring", "fixed", "cord"].forEach((m) => {
-      const id = "lid" + m[0].toUpperCase() + m.slice(1);
-      document.getElementById(id).onclick = () => api("/api/lid-mode", { lidMode: m });
-    });
     document.getElementById("btnLidZero").onclick = () => api("/api/lid-zero", {});
 
-    document.querySelectorAll("[data-sim]").forEach((b) => {
-      b.onclick = () => api("/api/simulate-everyday", { scenario: b.dataset.sim });
+    ["auto", "spring", "fixed", "cord", "off"].forEach((m) => {
+      document.getElementById("lid" + m[0].toUpperCase() + m.slice(1)).onclick = () => api("/api/lid-mode", { lidMode: m });
     });
-
-    let toastTimer = null;
-    function showEverydayToast(ev) {
-      const el = document.getElementById("everydayToast");
-      if (!el || !ev) return;
-      el.style.display = "inline-block";
-      el.textContent = `${ev.title} — ${ev.detail}`;
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.style.display = "none"; }, 4200);
-    }
-
-    function renderEverydayFeed() {
-      const feed = document.getElementById("everydayFeed");
-      if (!feed) return;
-      const list = state.everydayLog || [];
-      if (!list.length) return;
-      feed.innerHTML = "";
-      list.forEach((ev) => {
-        const row = document.createElement("div");
-        row.className = "subcard between";
-        row.style.padding = "6px 10px";
-        const t = new Date(ev.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        row.innerHTML = `<span><strong>${ev.title}</strong> · <span style="color:var(--muted)">${ev.detail}</span></span><span style="color:var(--sky);font-size:10px;">${t}</span>`;
-        feed.appendChild(row);
-      });
-    }
 
     const gasPedal = document.getElementById("btnGasPedal");
     let pedalHeld = false;
-    const holdGas = () => { pedalHeld = true; gasPedal.className = "danger btn-lg"; gasPedal.textContent = "ГАЗ В ПІДЛОГУ (100%)"; api("/api/params", { gas: 1 }); };
-    const relGas = () => { if (!pedalHeld) return; pedalHeld = false; gasPedal.className = "btn-lg"; gasPedal.textContent = "ТРИМАЙ ГАЗ (Hold)"; api("/api/params", { gas: 0 }); };
-    gasPedal.onpointerdown = holdGas;
-    gasPedal.onpointerup = relGas;
-    gasPedal.onpointerleave = relGas;
+    const holdGas = () => { WebSynth.ensure(); pedalHeld = true; gasPedal.className = "btn lg stop"; gasPedal.textContent = "ГАЗ 100%"; api("/api/params", { gas: 1 }); };
+    const relGas = () => { if (!pedalHeld) return; pedalHeld = false; gasPedal.className = "btn lg"; gasPedal.textContent = "Тримай газ"; api("/api/params", { gas: 0 }); };
+    gasPedal.onpointerdown = holdGas; gasPedal.onpointerup = relGas; gasPedal.onpointerleave = relGas;
 
     let idleT = null, gasT = null;
     document.getElementById("idleSlider").oninput = (e) => {
-      const v = Number(e.target.value);
-      document.getElementById("idleHzLabel").textContent = String(v);
-      clearTimeout(idleT);
-      idleT = setTimeout(() => api("/api/params", { idleHz: v }), 45);
+      document.getElementById("idleHzLabel").textContent = e.target.value;
+      clearTimeout(idleT); idleT = setTimeout(() => api("/api/params", { idleHz: Number(e.target.value) }), 40);
     };
     document.getElementById("gasSlider").oninput = (e) => {
-      const v = Number(e.target.value) / 100;
       document.getElementById("gasSliderLabel").textContent = e.target.value;
-      clearTimeout(gasT);
-      gasT = setTimeout(() => api("/api/params", { gas: v }), 35);
+      clearTimeout(gasT); gasT = setTimeout(() => api("/api/params", { gas: Number(e.target.value) / 100 }), 30);
     };
 
-    // Mixer & Show presets
-    document.querySelectorAll("[data-preset]").forEach((b) => {
-      b.onclick = () => api("/api/preset", { preset: b.dataset.preset });
-    });
-    document.querySelectorAll("[data-signal]").forEach((b) => {
-      b.onclick = () => api("/api/signal", { signal: b.dataset.signal });
-    });
+    document.querySelectorAll("[data-preset]").forEach((b) => b.onclick = () => api("/api/preset", { preset: b.dataset.preset }));
+    document.querySelectorAll("[data-signal]").forEach((b) => b.onclick = () => { WebSynth.tone([660, 880], 0.09); api("/api/signal", { signal: b.dataset.signal }); });
+    document.querySelectorAll("[data-sim]").forEach((b) => b.onclick = () => { WebSynth.ensure(); WebSynth.tone([587, 784], 0.1); api("/api/simulate-everyday", { scenario: b.dataset.sim }); });
 
-    // Companion wiring
+    // Companion
     function triggerCompanion(ch, act) {
-      eyeAnim.char = ch;
-      eyeAnim.mood = act || "greet";
-      eyeAnim.moodUntil = performance.now() + 2200;
+      WebSynth.ensure();
+      WebSynth.companionCue(act || "greet");
+      eyeAnim.char = ch; eyeAnim.mood = act || "greet"; eyeAnim.moodUntil = performance.now() + 2200;
       api("/api/companion", { character: ch, action: act });
     }
     document.getElementById("btnCompDuo").onclick = () => triggerCompanion("duo", "greet");
     document.getElementById("btnCompEve").onclick = () => triggerCompanion("eve", "greet");
     document.getElementById("btnCompWalle").onclick = () => triggerCompanion("walle", "greet");
     document.getElementById("btnCompStop").onclick = () => api("/api/companion", { action: "stop" });
-    document.querySelectorAll("[data-comp-act]").forEach((b) => {
-      b.onclick = () => triggerCompanion(eyeAnim.char, b.dataset.compAct);
-    });
+    document.querySelectorAll("[data-comp-act]").forEach((b) => b.onclick = () => triggerCompanion(eyeAnim.char, b.dataset.compAct));
     document.getElementById("btnCompPetPulse").onclick = () => {
-      eyeAnim.mood = "happy";
-      eyeAnim.moodUntil = performance.now() + 1800;
-      eyeAnim.squish = 0.9;
+      WebSynth.companionCue("giggle");
+      eyeAnim.mood = "happy"; eyeAnim.moodUntil = performance.now() + 1800; eyeAnim.squish = 0.85;
       api("/api/touch", { down: true, x: 0.5, y: 0.6, pressure: 0.78 });
       setTimeout(() => api("/api/touch", { down: false, x: 0.5, y: 0.6, pressure: 0 }), 350);
     };
 
-    // BotLab wiring
-    document.querySelectorAll("#labModeButtons button").forEach((b) => {
-      b.onclick = () => api("/api/lab", { kind: b.dataset.lab });
-    });
-    document.getElementById("btnLabStrike").onclick = () => api("/api/lab", { kind: state.labKind || "safe", action: "strike" });
+    // BotLab
+    document.querySelectorAll("#labModeButtons button").forEach((b) => b.onclick = () => api("/api/lab", { kind: b.dataset.lab }));
+    document.getElementById("btnLabStrike").onclick = () => { WebSynth.tone([220], 0.06, "triangle"); api("/api/lab", { kind: state.labKind || "safe", action: "strike" }); };
     document.getElementById("btnLabReset").onclick = () => api("/api/lab", { kind: state.labKind || "safe", action: "reset" });
     document.getElementById("btnLabStop").onclick = () => api("/api/lab", { action: "stop" });
-    let labLidTimer = null;
+    let labLidT = null;
     document.getElementById("labLidSlider").oninput = (e) => {
-      const deg = Number(e.target.value);
-      document.getElementById("labLidReadout").textContent = `${deg}°`;
-      clearTimeout(labLidTimer);
-      labLidTimer = setTimeout(() => api("/api/lab", { kind: state.labKind || "airlock", lidDeg: deg, lidVel: 15 }), 35);
+      document.getElementById("labLidReadout").textContent = `${e.target.value}°`;
+      clearTimeout(labLidT); labLidT = setTimeout(() => api("/api/lab", { kind: state.labKind || "airlock", lidDeg: Number(e.target.value), lidVel: 15 }), 35);
     };
 
-    // Virtual Touchpad / Pressure Pad
-    const padEl = document.getElementById("touchpad");
-    const puckEl = document.getElementById("touchPuck");
-    const padHud = document.getElementById("touchHud");
-    const pSlider = document.getElementById("pressureSlider");
+    // Unified Touch & Force Pad
+    const padEl = document.getElementById("touchpad"), puckEl = document.getElementById("touchPuck");
     function updatePadVisual() {
       const p = padDown ? padPressure : (state.boost || 0);
-      padEl.className = "touchpad" + (padDown ? " down" : "");
+      padEl.className = "force-pad" + (padDown ? " down" : "");
       puckEl.style.left = `${padPos.x * 100}%`;
       puckEl.style.top = `${(1 - padPos.y) * 100}%`;
-      const sz = 24 + p * 56;
-      puckEl.style.width = `${sz}px`;
-      puckEl.style.height = `${sz}px`;
-      puckEl.style.borderColor = padDown ? "#38bdf8" : "rgba(255,255,255,0.28)";
-      puckEl.style.background = padDown ? `rgba(56,189,248,${0.12 + p * 0.3})` : "transparent";
-      document.getElementById("padPressureLabel").textContent = `P: ${Math.round(p * 100)}%`;
-      padHud.textContent = `X:${padPos.x.toFixed(2)} Y:${padPos.y.toFixed(2)} · ЗЕЛЕНИЙ = реальний палець MacBook · БЛАКИТНИЙ = клік`;
+      const sz = 24 + p * 52;
+      puckEl.style.width = `${sz}px`; puckEl.style.height = `${sz}px`;
+      puckEl.style.borderColor = padDown ? "#38bdf8" : "rgba(255,255,255,0.22)";
+      puckEl.style.background = padDown ? `rgba(56,189,248,${0.1 + p * 0.32})` : "transparent";
+      document.getElementById("padPressureLabel").textContent = `${Math.round(p * 100)}%`;
     }
-    let touchSendTimer = null;
+    let touchT = null;
     function sendTouch(down, e) {
       if (e) {
-        const rect = padEl.getBoundingClientRect();
-        padPos.x = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
-        padPos.y = Math.min(1, Math.max(0, 1 - (e.clientY - rect.top) / Math.max(1, rect.height)));
-        if (e.shiftKey) padPressure = Math.max(0.85, padPressure);
+        const r = padEl.getBoundingClientRect();
+        padPos.x = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+        padPos.y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / Math.max(1, r.height)));
+        if (padPressure < 0.35) padPressure = e.shiftKey ? 0.92 : 0.45;
       }
       updatePadVisual();
-      clearTimeout(touchSendTimer);
-      touchSendTimer = setTimeout(() => {
-        api("/api/touch", { down, x: padPos.x, y: padPos.y, pressure: down ? padPressure : 0 });
-      }, down ? 18 : 0);
+      clearTimeout(touchT);
+      touchT = setTimeout(() => api("/api/touch", { down, x: padPos.x, y: padPos.y, pressure: down ? padPressure : 0 }), down ? 18 : 0);
     }
-    padEl.onpointerdown = (e) => { padEl.setPointerCapture(e.pointerId); padDown = true; sendTouch(true, e); };
+    padEl.onpointerdown = (e) => { WebSynth.ensure(); padEl.setPointerCapture(e.pointerId); padDown = true; sendTouch(true, e); };
     padEl.onpointermove = (e) => { if (padDown) sendTouch(true, e); };
-    padEl.onpointerup = (e) => { padDown = false; sendTouch(false, e); };
-    padEl.onpointercancel = (e) => { padDown = false; sendTouch(false, e); };
+    padEl.onpointerup = (e) => { padDown = false; padPressure = 0; sendTouch(false, e); };
+    padEl.onpointercancel = (e) => { padDown = false; padPressure = 0; sendTouch(false, e); };
     padEl.addEventListener("webkitmouseforcechanged", (e) => {
       if (typeof e.webkitForce === "number") {
         padPressure = Math.min(1, Math.max(0.05, (e.webkitForce - 1) / 2));
-        pSlider.value = String(Math.round(padPressure * 100));
         if (padDown) sendTouch(true);
       }
     });
-    padEl.onwheel = (e) => {
-      e.preventDefault();
-      padPressure = Math.min(1, Math.max(0.05, padPressure + (e.deltaY < 0 ? 0.06 : -0.06)));
-      pSlider.value = String(Math.round(padPressure * 100));
-      if (padDown) sendTouch(true); else api("/api/params", { boost: padPressure });
-      updatePadVisual();
-    };
-    pSlider.oninput = (e) => {
-      padPressure = Number(e.target.value) / 100;
-      api("/api/params", { boost: padPressure });
-      updatePadVisual();
-    };
-    document.getElementById("btnPressureZero").onclick = () => {
-      padPressure = 0; pSlider.value = "0"; api("/api/params", { boost: 0 }); updatePadVisual();
-    };
 
-    // Direct touch on Eyes canvas (petting!)
+    // Companion Eyes Touch
     const eyesCanvas = document.getElementById("eyesCanvas");
     let eyesDown = false;
     function sendEyeTouch(down, e) {
       const r = eyesCanvas.getBoundingClientRect();
       const nx = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
       const ny = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / Math.max(1, r.height)));
-      eyeAnim.lookX = (nx - 0.5) * 2;
-      eyeAnim.lookY = (0.5 - ny) * 2;
-      if (down) {
-        eyeAnim.mood = "happy";
-        eyeAnim.moodUntil = performance.now() + 900;
-        eyeAnim.squish = 0.72;
-      }
+      eyeAnim.lookX = (nx - 0.5) * 2; eyeAnim.lookY = (0.5 - ny) * 2;
+      if (down) { eyeAnim.mood = "happy"; eyeAnim.moodUntil = performance.now() + 900; eyeAnim.squish = 0.72; }
       api("/api/touch", { down, x: nx, y: ny, pressure: down ? 0.72 : 0 });
     }
-    eyesCanvas.onpointerdown = (e) => { eyesCanvas.setPointerCapture(e.pointerId); eyesDown = true; sendEyeTouch(true, e); };
+    eyesCanvas.onpointerdown = (e) => { WebSynth.ensure(); eyesCanvas.setPointerCapture(e.pointerId); eyesDown = true; sendEyeTouch(true, e); };
     eyesCanvas.onpointermove = (e) => { if (eyesDown) sendEyeTouch(true, e); };
     eyesCanvas.onpointerup = (e) => { eyesDown = false; sendEyeTouch(false, e); };
 
-    // Direct interaction on Lab canvas (tilt / radar touch / safe turn / typewriter tap)
+    // Lab Canvas Interaction
     const labCanvas = document.getElementById("labCanvas");
     let labDown = false;
     function sendLabPointer(down, e) {
@@ -1110,95 +1101,67 @@
       const nx = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
       const ny = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / Math.max(1, r.height)));
       const lk = state.labKind || "safe";
-      if (lk === "safe" || lk === "level") {
-        const roll = (nx - 0.5) * 60;
-        const pitch = (ny - 0.5) * 60;
-        api("/api/lab", { kind: lk, roll, pitch });
-      } else {
-        api("/api/touch", { down, x: nx, y: ny, pressure: down ? 0.75 : 0 });
-      }
+      if (lk === "safe" || lk === "level") api("/api/lab", { kind: lk, roll: (nx - 0.5) * 60, pitch: (ny - 0.5) * 60 });
+      else api("/api/touch", { down, x: nx, y: ny, pressure: down ? 0.75 : 0 });
     }
-    labCanvas.onpointerdown = (e) => {
-      labCanvas.setPointerCapture(e.pointerId);
-      labDown = true;
-      if ((state.labKind || "safe") === "typewriter") api("/api/lab", { kind: "typewriter", action: "strike" });
-      sendLabPointer(true, e);
-    };
+    labCanvas.onpointerdown = (e) => { labCanvas.setPointerCapture(e.pointerId); labDown = true; if ((state.labKind || "safe") === "typewriter") api("/api/lab", { kind: "typewriter", action: "strike" }); sendLabPointer(true, e); };
     labCanvas.onpointermove = (e) => { if (labDown) sendLabPointer(true, e); };
     labCanvas.onpointerup = (e) => { labDown = false; sendLabPointer(false, e); };
-    window.addEventListener("keydown", (e) => {
-      if (state.mode === "lab" && state.labKind === "typewriter" && !e.repeat) {
-        api("/api/lab", { kind: "typewriter", action: "strike" });
-      }
-    });
 
-    // Canvas Renderers (Engine, Eyes, Lab)
+    // Canvases
     const canvas = document.getElementById("engineCanvas");
     const sim = { crankDeg: 0, lastTs: 0, lastFiringIdx: -1, flashHeat: new Float32Array(16), wave: new Float32Array(96), waveIdx: 0 };
     const DEG2RAD = Math.PI / 180;
 
-    function fitCanvas(c, defaultW = 360, defaultH = 220) {
+    function fitCanvas(c) {
       const dpr = window.devicePixelRatio || 1;
-      const rect = c.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return null;
-      const tw = Math.max(defaultW, Math.round(rect.width * dpr));
-      const th = Math.max(defaultH, Math.round(rect.height * dpr));
+      const r = c.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return null;
+      const tw = Math.round(r.width * dpr), th = Math.round(r.height * dpr);
       if (c.width !== tw || c.height !== th) { c.width = tw; c.height = th; }
       const ctx = c.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { ctx, cw: rect.width, ch: rect.height };
+      return { ctx, cw: r.width, ch: r.height };
     }
 
     function drawEngine(ts, dt) {
       const f = fitCanvas(canvas);
       if (!f) return;
       const { ctx, cw, ch } = f;
-      const spec = engines.find((e) => e.id === state.engineId) || { shortName: "V8", layout: "v", cylinders: 8, bankAngleDeg: 90, firingDeg: [0, 90, 180, 270, 360, 450, 540, 630], intervalLabel: "90° Cross-Plane" };
+      const spec = engines.find((e) => e.id === state.engineId) || { shortName: "Muscle V8", layout: "v", cylinders: 8, bankAngleDeg: 90, firingDeg: [0, 90, 180, 270, 360, 450, 540, 630], intervalLabel: "90° Cross-Plane" };
       const running = state.running && state.mode === "engine-live";
       const tick = latestTick;
       const rpm = running ? (tick?.rpm ?? state.rpm) : 0;
-      const hz = running ? (tick?.hz ?? state.effectiveHz) : 0;
       const gas = running ? (tick?.gas ?? state.gas) : 0;
       const boost = running ? (tick?.boost ?? state.boost ?? 0) : 0;
       const fsm = running ? (tick?.fsmState ?? state.fsmState) : "OFF";
-      const gear = tick?.gear ?? state.gear ?? 1;
-      const gearMode = tick?.gearMode ?? state.gearMode ?? "auto";
       const shiftFlash = running && (tick?.shiftFlash ?? state.shiftFlash);
-      const bL = running ? (tick?.bankL ?? 0) : 0;
-      const bR = running ? (tick?.bankR ?? 0) : 0;
+      const bL = running ? (tick?.bankL ?? 0) : 0, bR = running ? (tick?.bankR ?? 0) : 0;
 
       if (running && rpm > 0) {
-        const vrpm = Math.min(2600, rpm * 0.48 + (fsm === "CRANKING" ? 90 : 220));
-        sim.crankDeg = (sim.crankDeg + vrpm * 6 * dt) % 720;
+        sim.crankDeg = (sim.crankDeg + Math.min(2600, rpm * 0.48 + 200) * 6 * dt) % 720;
         if (tick && tick.firingIdx !== sim.lastFiringIdx) {
           sim.lastFiringIdx = tick.firingIdx;
           sim.flashHeat[tick.firingIdx % Math.max(1, spec.firingDeg.length)] = 1.0;
         }
       }
       for (let i = 0; i < sim.flashHeat.length; i++) sim.flashHeat[i] = Math.max(0, sim.flashHeat[i] - dt * 6.5);
-      const pulse = running && sim.lastFiringIdx >= 0 ? sim.flashHeat[sim.lastFiringIdx % Math.max(1, spec.firingDeg.length)] : 0;
-      sim.wave[sim.waveIdx % sim.wave.length] = running && rpm > 0 ? Math.sin(sim.crankDeg * DEG2RAD * spec.cylinders * 0.5) * (0.35 + 0.65 * gas) + pulse * 0.45 + boost * 0.15 * Math.sin(ts * 0.04) : 0;
+      sim.wave[sim.waveIdx % sim.wave.length] = running && rpm > 0 ? Math.sin(sim.crankDeg * DEG2RAD * spec.cylinders * 0.5) * (0.35 + 0.65 * gas) + boost * 0.15 * Math.sin(ts * 0.04) : 0;
       sim.waveIdx++;
 
-      ctx.fillStyle = "#0a0c10"; ctx.fillRect(0, 0, cw, ch);
-      ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
-      for (let x = 20; x < cw; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke(); }
-      for (let y = 20; y < ch; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
-
-      const splitX = cw * 0.58;
+      ctx.fillStyle = "#040507"; ctx.fillRect(0, 0, cw, ch);
+      const splitX = cw * 0.56;
       if (spec.layout === "rotary") {
-        const cx = splitX * 0.5, cy = ch * 0.52, r = Math.min(splitX, ch) * 0.36;
-        const e = r * 0.16, R = r * 0.78;
-        ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 2; ctx.beginPath();
+        const cx = splitX * 0.5, cy = ch * 0.52, r = Math.min(splitX, ch) * 0.36, e = r * 0.16, R = r * 0.78;
+        ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 1.6; ctx.beginPath();
         for (let a = 0; a <= 360; a += 4) {
-          const rad = a * DEG2RAD;
-          const x = cx + R * Math.cos(rad) + e * Math.cos(3 * rad), y = cy + R * Math.sin(rad) + e * Math.sin(3 * rad);
+          const rad = a * DEG2RAD, x = cx + R * Math.cos(rad) + e * Math.cos(3 * rad), y = cy + R * Math.sin(rad) + e * Math.sin(3 * rad);
           if (a === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.closePath(); ctx.stroke();
         const rcx = cx + Math.cos(sim.crankDeg * DEG2RAD) * e * 0.8, rcy = cy + Math.sin(sim.crankDeg * DEG2RAD) * e * 0.8;
         ctx.save(); ctx.translate(rcx, rcy); ctx.rotate((sim.crankDeg / 3) * DEG2RAD);
-        ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "rgba(226,232,240,0.2)"; ctx.beginPath();
+        ctx.strokeStyle = "#e2e8f0"; ctx.fillStyle = "rgba(226,232,240,0.16)"; ctx.beginPath();
         const apexR = R * 0.88;
         for (let i = 0; i < 3; i++) {
           const a1 = i * 120 * DEG2RAD, a2 = (i + 1) * 120 * DEG2RAD, mid = (i + 0.5) * 120 * DEG2RAD;
@@ -1208,256 +1171,170 @@
         ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       } else if (spec.layout === "inline") {
         const n = spec.cylinders, spacing = Math.min(48, (splitX - 52) / n), startX = splitX * 0.5 - ((n - 1) * spacing) / 2;
-        const crankY = ch * 0.75, crankR = 14, rodLen = 52, pw = Math.min(26, spacing * 0.68), ph = 18, topY = crankY - rodLen - crankR - 22;
+        const crankY = ch * 0.76, crankR = 14, rodLen = 56, pw = Math.min(26, spacing * 0.66), ph = 18, topY = crankY - rodLen - crankR - 24;
         for (let i = 0; i < n; i++) {
           const cx = startX + i * spacing, phase = (sim.crankDeg - spec.firingDeg[i % spec.firingDeg.length]) * DEG2RAD;
           const pinX = cx + Math.sin(phase) * crankR, pinY = crankY - Math.cos(phase) * crankR;
           const py = pinY - Math.sqrt(Math.max(100, rodLen * rodLen - Math.pow(pinX - cx, 2)));
-          ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.strokeRect(cx - pw / 2 - 2, topY, pw + 4, crankY - topY - 12);
+          ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.strokeRect(cx - pw / 2 - 2, topY, pw + 4, crankY - topY - 12);
           const heat = running ? sim.flashHeat[i] : 0;
-          if (heat > 0.05) { ctx.fillStyle = `rgba(249,115,22,${heat * 0.85})`; ctx.fillRect(cx - pw / 2, topY + 1, pw, Math.max(8, py - topY)); }
-          ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, py + ph * 0.5); ctx.lineTo(pinX, pinY); ctx.stroke();
+          if (heat > 0.05) { ctx.fillStyle = `rgba(249,115,22,${heat * 0.8})`; ctx.fillRect(cx - pw / 2, topY + 1, pw, Math.max(8, py - topY)); }
+          ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, py + ph * 0.5); ctx.lineTo(pinX, pinY); ctx.stroke();
           ctx.fillStyle = heat > 0.25 ? "#fb923c" : "#e2e8f0"; ctx.fillRect(cx - pw / 2, py, pw, ph);
-          ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(pinX, pinY, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(pinX, pinY, 2.8, 0, Math.PI * 2); ctx.fill();
         }
       } else {
         const cx = splitX * 0.5, cy = ch * 0.58, scale = Math.min(splitX * 0.42, ch * 0.42), crankR = scale * 0.24, rodLen = scale * 0.72, pw = 22, ph = 14;
         const bankAngles = spec.layout === "boxer" ? [-Math.PI / 2, Math.PI / 2] : spec.layout === "w" ? [-(spec.bankAngleDeg * 0.5 + 7.5) * DEG2RAD, -(spec.bankAngleDeg * 0.5 - 7.5) * DEG2RAD, (spec.bankAngleDeg * 0.5 - 7.5) * DEG2RAD, (spec.bankAngleDeg * 0.5 + 7.5) * DEG2RAD] : [-(spec.bankAngleDeg * 0.5) * DEG2RAD, (spec.bankAngleDeg * 0.5) * DEG2RAD];
         const bc = bankAngles.length, cpb = Math.max(1, Math.round(spec.cylinders / bc));
-        ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, crankR + 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, crankR + 10, 0, Math.PI * 2); ctx.stroke();
         for (let b = 0; b < bc; b++) {
           const ang = bankAngles[b], ux = Math.sin(ang), uy = -Math.cos(ang), px = Math.cos(ang), py = Math.sin(ang), boreLen = crankR + rodLen + 26;
           const bglow = b % 2 === 0 ? bL : bR;
           ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
-          ctx.fillStyle = running && bglow > 0.08 ? `rgba(249,115,22,${bglow * 0.14})` : "rgba(255,255,255,0.04)";
-          ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(-pw / 2 - 2, -boreLen, pw + 4, boreLen - crankR * 0.5); ctx.strokeRect(-pw / 2 - 2, -boreLen, pw + 4, boreLen - crankR * 0.5); ctx.restore();
+          ctx.fillStyle = running && bglow > 0.08 ? `rgba(249,115,22,${bglow * 0.14})` : "rgba(255,255,255,0.03)";
+          ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(-pw / 2 - 2, -boreLen, pw + 4, boreLen - crankR * 0.5); ctx.strokeRect(-pw / 2 - 2, -boreLen, pw + 4, boreLen - crankR * 0.5); ctx.restore();
           for (let k = cpb - 1; k >= 0; k--) {
-            const ci = (b + k * bc) % spec.firingDeg.length, alpha = k === 0 ? 1 : 0.38;
+            const ci = (b + k * bc) % spec.firingDeg.length, alpha = k === 0 ? 1 : 0.35;
             const theta = (sim.crankDeg - spec.firingDeg[ci]) * DEG2RAD - ang;
             const pinX = cx + Math.sin(theta + ang) * crankR, pinY = cy - Math.cos(theta + ang) * crankR;
             const rx = pinX - cx, ry = pinY - cy, reach = rx * ux + ry * uy + Math.sqrt(Math.max(40, rodLen * rodLen - Math.pow(rx * px + ry * py, 2)));
             const pistX = cx + ux * reach, pistY = cy + uy * reach;
             const heat = running ? Math.max(sim.flashHeat[ci], bglow * 0.35) : 0;
             if (heat > 0.05) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.fillStyle = `rgba(249,115,22,${heat * 0.85 * alpha})`; ctx.fillRect(-pw / 2, -boreLen + 1, pw, Math.max(8, boreLen - reach - 4)); ctx.restore(); }
-            ctx.strokeStyle = `rgba(148,163,184,${alpha})`; ctx.lineWidth = k === 0 ? 3 : 1.5; ctx.beginPath(); ctx.moveTo(pistX, pistY); ctx.lineTo(pinX, pinY); ctx.stroke();
+            ctx.strokeStyle = `rgba(148,163,184,${alpha})`; ctx.lineWidth = k === 0 ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(pistX, pistY); ctx.lineTo(pinX, pinY); ctx.stroke();
             ctx.save(); ctx.translate(pistX, pistY); ctx.rotate(ang); ctx.fillStyle = heat > 0.25 ? `rgba(251,146,60,${alpha})` : `rgba(226,232,240,${alpha})`; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); ctx.restore();
-            if (k === 0) { ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(pinX, pinY, 3.5, 0, Math.PI * 2); ctx.fill(); }
+            if (k === 0) { ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(pinX, pinY, 3, 0, Math.PI * 2); ctx.fill(); }
           }
         }
       }
 
-      ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.font = "600 11px ui-monospace, Menlo, monospace";
-      ctx.fillText(`${spec.shortName.toUpperCase()} · ${spec.layout.toUpperCase()} ${spec.cylinders}`, 12, 18);
-      ctx.fillStyle = running ? "#f59e0b" : "rgba(255,255,255,0.4)"; ctx.font = "500 10px ui-monospace, Menlo, monospace";
-      ctx.fillText(spec.intervalLabel, 12, 32);
-      ctx.fillStyle = fsm === "STOPPING" ? "#f87171" : running ? "#34d399" : "rgba(255,255,255,0.45)";
-      ctx.font = "700 10px ui-monospace, Menlo, monospace";
-      ctx.fillText(`FSM:${fsm}  G${gear}[${String(gearMode).toUpperCase()}]${shiftFlash ? " SHIFT!" : ""}`, 12, ch - 12);
+      // 720° Phase Wheel + Subtle Gyro Horizon on Right Side
+      ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.beginPath(); ctx.moveTo(splitX, 16); ctx.lineTo(splitX, ch - 16); ctx.stroke();
+      const wcx = splitX + (cw - splitX) * 0.5, wcy = ch * 0.44, wr = Math.min((cw - splitX) * 0.32, ch * 0.28);
+      ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(wcx, wcy, wr, 0, Math.PI * 2); ctx.stroke();
+      const imu = state.sensors?.imu || {};
+      const rollRad = ((imu.roll || 0) * Math.PI) / 180;
+      ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1.2; ctx.beginPath();
+      ctx.moveTo(wcx - Math.cos(rollRad) * (wr * 0.65), wcy - Math.sin(rollRad) * (wr * 0.65));
+      ctx.lineTo(wcx + Math.cos(rollRad) * (wr * 0.65), wcy + Math.sin(rollRad) * (wr * 0.65)); ctx.stroke();
 
-      ctx.strokeStyle = "rgba(255,255,255,0.1)"; ctx.beginPath(); ctx.moveTo(splitX, 10); ctx.lineTo(splitX, ch - 10); ctx.stroke();
-      const wcx = splitX + (cw - splitX) * 0.5, wcy = ch * 0.42, wr = Math.min((cw - splitX) * 0.34, ch * 0.28);
-      ctx.strokeStyle = "rgba(255,255,255,0.16)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(wcx, wcy, wr, 0, Math.PI * 2); ctx.stroke();
       spec.firingDeg.forEach((deg, idx) => {
         const rad = (deg / 720) * Math.PI * 2 - Math.PI / 2, h = running ? sim.flashHeat[idx] : 0;
-        ctx.strokeStyle = h > 0.15 ? "#f97316" : "rgba(245,158,11,0.55)"; ctx.lineWidth = h > 0.15 ? 3 : 1.6;
+        ctx.strokeStyle = h > 0.15 ? "#f97316" : "rgba(245,158,11,0.45)"; ctx.lineWidth = h > 0.15 ? 3 : 1.5;
         ctx.beginPath(); ctx.moveTo(wcx + Math.cos(rad) * (wr - 6), wcy + Math.sin(rad) * (wr - 6)); ctx.lineTo(wcx + Math.cos(rad) * (wr + 6 + h * 6), wcy + Math.sin(rad) * (wr + 6 + h * 6)); ctx.stroke();
       });
       const nrad = (sim.crankDeg / 720) * Math.PI * 2 - Math.PI / 2;
-      ctx.strokeStyle = running ? "#34d399" : "rgba(255,255,255,0.35)"; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = running ? "#10b981" : "rgba(255,255,255,0.3)"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(wcx, wcy); ctx.lineTo(wcx + Math.cos(nrad) * (wr - 2), wcy + Math.sin(nrad) * (wr - 2)); ctx.stroke();
 
-      const sx = splitX + 12, sy = ch - 30, sw = cw - splitX - 24;
-      ctx.strokeStyle = shiftFlash ? "#f97316" : running ? "#34d399" : "rgba(255,255,255,0.2)"; ctx.lineWidth = 1.6; ctx.beginPath();
+      const sx = splitX + 18, sy = ch - 26, sw = cw - splitX - 36;
+      ctx.strokeStyle = shiftFlash ? "#f97316" : running ? "#10b981" : "rgba(255,255,255,0.14)"; ctx.lineWidth = 1.5; ctx.beginPath();
       for (let i = 0; i < sim.wave.length; i++) {
-        const idx = (sim.waveIdx + i) % sim.wave.length, px = sx + (i / (sim.wave.length - 1)) * sw, py = sy - sim.wave[idx] * 14;
+        const idx = (sim.waveIdx + i) % sim.wave.length, px = sx + (i / (sim.wave.length - 1)) * sw, py = sy - sim.wave[idx] * 12;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
       ctx.stroke();
-      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.font = "500 10px ui-monospace, Menlo, monospace";
-      ctx.fillText(running ? `${Math.round(rpm)} RPM · ${Math.round(hz)} Hz` : "IDLE STANDBY", splitX + 12, 18);
+
+      ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.font = "500 10px ui-monospace, Menlo, monospace";
+      ctx.fillText(spec.shortName.toUpperCase(), 14, 20);
+      ctx.fillText(running ? `${fsm}` : "QUIET STANDBY", splitX + 18, 20);
     }
 
     function drawEyes(ts, dt) {
-      const f = fitCanvas(eyesCanvas, 320, 220);
+      const f = fitCanvas(eyesCanvas);
       if (!f) return;
       const { ctx, cw, ch } = f;
-
-      if (ts > eyeAnim.nextBlink) {
-        eyeAnim.blink = 1;
-        eyeAnim.nextBlink = ts + 2400 + Math.random() * 2600;
-      }
+      if (ts > eyeAnim.nextBlink) { eyeAnim.blink = 1; eyeAnim.nextBlink = ts + 2600 + Math.random() * 2400; }
       eyeAnim.blink = Math.max(0, eyeAnim.blink - dt * 5.2);
       eyeAnim.squish = Math.max(0, eyeAnim.squish - dt * 1.4);
       if (ts > eyeAnim.moodUntil) eyeAnim.mood = "idle";
 
       const imu = state.sensors?.imu || {};
-      const rollOff = Math.max(-14, Math.min(14, (imu.roll || 0) * 0.4));
-      const pitchOff = Math.max(-10, Math.min(10, (imu.pitch || 0) * 0.35));
-      const lx = eyeAnim.lookX * 14 + rollOff;
-      const ly = eyeAnim.lookY * 10 + pitchOff;
+      const lx = eyeAnim.lookX * 14 + Math.max(-14, Math.min(14, (imu.roll || 0) * 0.4));
+      const ly = eyeAnim.lookY * 10 + Math.max(-10, Math.min(10, (imu.pitch || 0) * 0.35));
+      ctx.fillStyle = "#04060a"; ctx.fillRect(0, 0, cw, ch);
 
-      ctx.fillStyle = "#06090f";
-      ctx.fillRect(0, 0, cw, ch);
-
-      const drawEveBlock = (cx, cy, scale) => {
-        const w = 165 * scale, h = 95 * scale;
-        ctx.save();
-        ctx.translate(cx, cy);
-        // Glass visor
-        ctx.fillStyle = "#0b111b";
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(-w / 2, -h / 2, w, h, 38 * scale);
-        ctx.fill();
-        ctx.stroke();
-
-        const blinkScale = 1 - eyeAnim.blink * 0.88 - eyeAnim.squish * 0.42;
-        const ew = 44 * scale, eh = 28 * scale * Math.max(0.12, blinkScale);
-        const eyeY = ly * 0.7;
-        [-38 * scale + lx * 0.55, 38 * scale + lx * 0.55].forEach((ex, side) => {
-          ctx.save();
-          ctx.translate(ex, eyeY);
-          const tilt = eyeAnim.mood === "happy" || eyeAnim.mood === "giggle"
-            ? (side === 0 ? -0.18 : 0.18)
-            : eyeAnim.mood === "scan" ? 0 : (side === 0 ? 0.08 : -0.08);
-          ctx.rotate(tilt);
-          ctx.fillStyle = eyeAnim.mood === "happy" ? "#67e8f9" : "#38bdf8";
-          ctx.shadowColor = "#38bdf8";
-          ctx.shadowBlur = eyeAnim.mood === "scan" ? 24 : 14;
+      const drawEve = (cx, cy, s) => {
+        const w = 175 * s, h = 100 * s;
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = "#090e17"; ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 40 * s); ctx.fill(); ctx.stroke();
+        const eh = 28 * s * Math.max(0.12, 1 - eyeAnim.blink * 0.88 - eyeAnim.squish * 0.42), ew = 44 * s;
+        [-40 * s + lx * 0.55, 40 * s + lx * 0.55].forEach((ex, side) => {
+          ctx.save(); ctx.translate(ex, ly * 0.7);
+          ctx.rotate(eyeAnim.mood === "happy" || eyeAnim.mood === "giggle" ? (side === 0 ? -0.18 : 0.18) : (side === 0 ? 0.08 : -0.08));
+          ctx.fillStyle = "#38bdf8"; ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = eyeAnim.mood === "scan" ? 26 : 14;
           if (eyeAnim.mood === "happy" || eyeAnim.mood === "giggle") {
-            ctx.beginPath();
-            ctx.arc(0, 8 * scale, ew * 0.45, Math.PI * 1.1, Math.PI * 1.9);
-            ctx.lineWidth = 7 * scale;
-            ctx.strokeStyle = "#67e8f9";
-            ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 8 * s, ew * 0.45, Math.PI * 1.1, Math.PI * 1.9); ctx.lineWidth = 7 * s; ctx.strokeStyle = "#67e8f9"; ctx.stroke();
           } else {
-            ctx.beginPath();
-            ctx.ellipse(0, 0, ew * 0.5, eh * 0.5, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.beginPath(); ctx.ellipse(0, 0, ew * 0.5, eh * 0.5, 0, 0, Math.PI * 2); ctx.fill();
           }
           ctx.restore();
         });
         ctx.restore();
-        ctx.fillStyle = "rgba(56, 189, 248, 0.8)";
-        ctx.font = "700 11px ui-monospace, Menlo, monospace";
-        ctx.fillText(`EVE · ${eyeAnim.mood.toUpperCase()}`, cx - 42, cy + h / 2 + 22);
       };
-
-      const drawWalleBlock = (cx, cy, scale) => {
-        const s = scale;
-        ctx.save();
-        ctx.translate(cx, cy);
-        const crunchJit = eyeAnim.mood === "crunch" ? Math.sin(ts * 0.06) * 4 : 0;
-        ctx.translate(0, crunchJit);
-        const drop = (eyeAnim.blink * 0.5 + eyeAnim.squish * 0.35);
-        [-44 * s, 44 * s].forEach((bx, side) => {
-          ctx.save();
-          ctx.translate(bx, 0);
-          ctx.rotate((side === 0 ? -0.14 : 0.14) + (imu.roll || 0) * 0.01);
-          // Brass binocular shell
-          ctx.fillStyle = "#292218";
-          ctx.strokeStyle = "#f59e0b";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(-36 * s, -30 * s, 72 * s, 60 * s, 18 * s);
-          ctx.fill();
-          ctx.stroke();
-          // Lens
-          ctx.fillStyle = "#0e131c";
-          ctx.beginPath();
-          ctx.arc(0, 2 * s, 21 * s, 0, Math.PI * 2);
-          ctx.fill();
-          // Pupil + amber glint
+      const drawWalle = (cx, cy, s) => {
+        ctx.save(); ctx.translate(cx, cy + (eyeAnim.mood === "crunch" ? Math.sin(ts * 0.06) * 4 : 0));
+        const drop = eyeAnim.blink * 0.5 + eyeAnim.squish * 0.35;
+        [-46 * s, 46 * s].forEach((bx, side) => {
+          ctx.save(); ctx.translate(bx, 0); ctx.rotate((side === 0 ? -0.14 : 0.14) + (imu.roll || 0) * 0.01);
+          ctx.fillStyle = "#1c1812"; ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.roundRect(-36 * s, -30 * s, 72 * s, 60 * s, 18 * s); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#0a0d14"; ctx.beginPath(); ctx.arc(0, 2 * s, 21 * s, 0, Math.PI * 2); ctx.fill();
           const px = lx * 0.45, py = ly * 0.45 + 2 * s;
-          ctx.fillStyle = "#fcd34d";
-          ctx.beginPath();
-          ctx.arc(px, py, 9 * s * (1 - drop * 0.4), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.arc(px - 3 * s, py - 3 * s, 3 * s, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = "#fcd34d"; ctx.beginPath(); ctx.arc(px, py, 9 * s * (1 - drop * 0.4), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px - 3 * s, py - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         });
         ctx.restore();
-        ctx.fillStyle = "rgba(245, 158, 11, 0.85)";
-        ctx.font = "700 11px ui-monospace, Menlo, monospace";
-        ctx.fillText(`WALL·E · ${eyeAnim.mood.toUpperCase()}`, cx - 48, cy + 56 * s);
       };
-
-      if (eyeAnim.char === "eve") drawEveBlock(cw * 0.5, ch * 0.48, 1.35);
-      else if (eyeAnim.char === "walle") drawWalleBlock(cw * 0.5, ch * 0.48, 1.35);
-      else {
-        drawEveBlock(cw * 0.3, ch * 0.48, 1.02);
-        drawWalleBlock(cw * 0.71, ch * 0.48, 1.02);
-      }
-
+      if (eyeAnim.char === "eve") drawEve(cw * 0.5, ch * 0.5, 1.35);
+      else if (eyeAnim.char === "walle") drawWalle(cw * 0.5, ch * 0.5, 1.35);
+      else { drawEve(cw * 0.31, ch * 0.5, 1.04); drawWalle(cw * 0.69, ch * 0.5, 1.04); }
       if (eyeAnim.mood === "scan") {
         const sx = ((ts * 0.28) % (cw + 40)) - 20;
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.45)";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, ch); ctx.stroke();
+        ctx.strokeStyle = "rgba(56,189,248,0.4)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, ch); ctx.stroke();
       }
     }
 
     function drawLab(ts) {
-      const f = fitCanvas(labCanvas, 320, 210);
+      const f = fitCanvas(labCanvas);
       if (!f) return;
       const { ctx, cw, ch } = f;
-      ctx.fillStyle = "#080b12";
-      ctx.fillRect(0, 0, cw, ch);
-
-      const lk = state.labKind || "safe";
-      const ls = latestLab || {};
-      const imu = state.sensors?.imu || {};
-      const touch = state.sensors?.touch || {};
+      ctx.fillStyle = "#040507"; ctx.fillRect(0, 0, cw, ch);
+      const lk = state.labKind || "safe", ls = latestLab || {}, imu = state.sensors?.imu || {}, touch = state.sensors?.touch || {};
 
       if (lk === "safe") {
-        const cx = cw * 0.5, cy = ch * 0.52, r = Math.min(cw, ch) * 0.34;
-        const dial = Number(ls.dial ?? 0), target = Number(ls.target ?? 18);
-        ctx.strokeStyle = ls.unlocked ? "#34d399" : "rgba(255,255,255,0.22)";
-        ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        const cx = cw * 0.5, cy = ch * 0.52, r = Math.min(cw, ch) * 0.34, dial = Number(ls.dial ?? 0), target = Number(ls.target ?? 18);
+        ctx.strokeStyle = ls.unlocked ? "#10b981" : "rgba(255,255,255,0.2)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
         const ta = (target / 36) * Math.PI * 2 - Math.PI / 2;
-        ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(cx + Math.cos(ta) * (r + 10), cy + Math.sin(ta) * (r + 10), 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(cx + Math.cos(ta) * (r + 10), cy + Math.sin(ta) * (r + 10), 5, 0, Math.PI * 2); ctx.fill();
         const da = (dial / 36) * Math.PI * 2 - Math.PI / 2;
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(da) * (r - 8), cy + Math.sin(da) * (r - 8)); ctx.stroke();
-        ctx.fillStyle = "#e2e8f0"; ctx.font = "700 14px ui-monospace, Menlo, monospace";
-        ctx.fillText(`DIAL ${dial}/36 · TARGET ${target} · STAGE ${ls.stage ?? 1}/3 ${ls.unlocked ? "UNLOCKED!" : ""}`, 16, 26);
-        document.getElementById("labTelemetry").textContent = `Safe Dial: ${dial} / Target: ${target} · Stage ${ls.stage ?? 1}/3`;
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(da) * (r - 8), cy + Math.sin(da) * (r - 8)); ctx.stroke();
+        document.getElementById("labTelemetry").textContent = `SAFE ${dial}/36 → TARGET ${target} · STAGE ${ls.stage ?? 1}/3`;
       } else if (lk === "level") {
-        const cx = cw * 0.5, cy = ch * 0.52, r = Math.min(cw, ch) * 0.36;
-        ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = "#34d399"; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.stroke();
-        const roll = Number(imu.roll || 0), pitch = Number(imu.pitch || 0);
-        const bx = cx + Math.max(-r + 10, Math.min(r - 10, roll * 3));
-        const by = cy + Math.max(-r + 10, Math.min(r - 10, pitch * 3));
-        const centered = Math.hypot(bx - cx, by - cy) < 18;
-        ctx.fillStyle = centered ? "#34d399" : "#f59e0b";
-        ctx.beginPath(); ctx.arc(bx, by, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#e2e8f0"; ctx.font = "700 13px ui-monospace, Menlo, monospace";
-        ctx.fillText(`ROLL ${roll.toFixed(1)}° · PITCH ${pitch.toFixed(1)}° ${centered ? "· LEVEL!" : ""}`, 16, 26);
-        document.getElementById("labTelemetry").textContent = `Roll: ${roll.toFixed(1)}° · Pitch: ${pitch.toFixed(1)}°`;
+        const cx = cw * 0.5, cy = ch * 0.52, r = Math.min(cw, ch) * 0.35, roll = Number(imu.roll || 0), pitch = Number(imu.pitch || 0);
+        ctx.strokeStyle = "rgba(56,189,248,0.28)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#10b981"; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.stroke();
+        const bx = cx + Math.max(-r + 10, Math.min(r - 10, roll * 3)), by = cy + Math.max(-r + 10, Math.min(r - 10, pitch * 3));
+        ctx.fillStyle = Math.hypot(bx - cx, by - cy) < 18 ? "#10b981" : "#f59e0b";
+        ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
+        document.getElementById("labTelemetry").textContent = `ROLL ${roll.toFixed(1)}° · PITCH ${pitch.toFixed(1)}°`;
       } else if (lk === "radar") {
-        const cx = cw * 0.5, cy = ch * 0.54, r = Math.min(cw, ch) * 0.36;
-        [0.33, 0.66, 1].forEach((k) => { ctx.strokeStyle = "rgba(52,211,153,0.22)"; ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke(); });
+        const cx = cw * 0.5, cy = ch * 0.52, r = Math.min(cw, ch) * 0.35;
+        [0.33, 0.66, 1].forEach((k) => { ctx.strokeStyle = "rgba(16,185,129,0.2)"; ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke(); });
         const ang = (ts * 0.0022) % (Math.PI * 2);
-        ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r); ctx.stroke();
+        ctx.strokeStyle = "#10b981"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r); ctx.stroke();
         const fx = touch.down ? touch.x : padPos.x, fy = touch.down ? touch.y : padPos.y;
-        const px = cx + (fx - 0.5) * r * 1.8, py = cy + (0.5 - fy) * r * 1.8;
-        ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#e2e8f0"; ctx.font = "700 13px ui-monospace, Menlo, monospace";
-        ctx.fillText(`PLANT RADAR · FINGER (${fx.toFixed(2)}, ${fy.toFixed(2)})`, 16, 26);
-        document.getElementById("labTelemetry").textContent = `Radar Pos: (${fx.toFixed(2)}, ${fy.toFixed(2)})`;
+        ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(cx + (fx - 0.5) * r * 1.8, cy + (0.5 - fy) * r * 1.8, 6, 0, Math.PI * 2); ctx.fill();
+        document.getElementById("labTelemetry").textContent = `RADAR (${fx.toFixed(2)}, ${fy.toFixed(2)})`;
       } else {
-        const lid = Number(ls.lid ?? state.sensors?.lid?.angleDeg ?? 110);
-        const pct = Math.min(1, Math.max(0, (lid - 55) / 85));
-        ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(40, ch * 0.32, cw - 80, ch * 0.36);
-        ctx.fillStyle = lk === "airlock" ? "rgba(56,189,248,0.25)" : lk === "accordion" ? "rgba(245,158,11,0.28)" : "rgba(52,211,153,0.25)";
-        ctx.fillRect(40, ch * 0.32, (cw - 80) * pct, ch * 0.36);
-        ctx.fillStyle = "#e2e8f0"; ctx.font = "700 14px ui-monospace, Menlo, monospace";
-        ctx.fillText(`${lk.toUpperCase()} · LID ${lid.toFixed(1)}° · STRIKES ${ls.strikes ?? 0}`, 16, 26);
-        document.getElementById("labTelemetry").textContent = `Mode: ${lk} · Lid: ${lid.toFixed(1)}° · Strikes: ${ls.strikes ?? 0}`;
+        const lid = Number(ls.lid ?? state.sensors?.lid?.angleDeg ?? 110), pct = Math.min(1, Math.max(0, (lid - 55) / 85));
+        ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fillRect(48, ch * 0.35, cw - 96, ch * 0.3);
+        ctx.fillStyle = lk === "airlock" ? "rgba(56,189,248,0.25)" : lk === "accordion" ? "rgba(245,158,11,0.28)" : "rgba(16,185,129,0.25)";
+        ctx.fillRect(48, ch * 0.35, (cw - 96) * pct, ch * 0.3);
+        document.getElementById("labTelemetry").textContent = `${lk.toUpperCase()} · LID ${lid.toFixed(1)}° · STRIKES ${ls.strikes ?? 0}`;
       }
     }
 
@@ -1471,7 +1348,7 @@
     }
 
     async function boot() {
-      buildStaticControls();
+      buildControls();
       const initial = await api("/api/state");
       engines = initial.engines || [];
       renderUI();
@@ -1488,24 +1365,14 @@
       });
       es.addEventListener("everyday", (ev) => {
         const item = JSON.parse(ev.data);
-        state.everydayLog = [item, ...(state.everydayLog || [])].slice(0, 14);
-        showEverydayToast(item);
-        renderEverydayFeed();
+        showToast(`${item.title} · ${item.detail}`);
       });
-      es.addEventListener("lab", (ev) => {
-        latestLab = JSON.parse(ev.data);
-        state.labState = latestLab;
-      });
+      es.addEventListener("lab", (ev) => { latestLab = JSON.parse(ev.data); state.labState = latestLab; });
       es.addEventListener("companion", (ev) => {
         const c = JSON.parse(ev.data);
-        eyeAnim.char = c.character || eyeAnim.char;
-        eyeAnim.mood = c.action || "greet";
-        eyeAnim.moodUntil = performance.now() + 2200;
+        eyeAnim.char = c.character || eyeAnim.char; eyeAnim.mood = c.action || "greet"; eyeAnim.moodUntil = performance.now() + 2200;
       });
-      es.addEventListener("knock", () => {
-        knockFlashUntil = Date.now() + 550;
-        renderSensorsUI();
-      });
+      es.addEventListener("knock", () => { knockFlashUntil = Date.now() + 550; renderSensorsUI(); });
       es.addEventListener("tick", (ev) => {
         latestTick = JSON.parse(ev.data);
         state.rpm = Math.round(latestTick.rpm);
@@ -1518,7 +1385,8 @@
         document.getElementById("statRpm").textContent = String(state.rpm);
         document.getElementById("statHz").textContent = String(state.effectiveHz);
         document.getElementById("statGear").textContent = `G${state.gear}`;
-        document.getElementById("statGearMode").textContent = String(state.gearMode).toUpperCase();
+        document.getElementById("statFsm").textContent = state.fsmState;
+        WebSynth.updateEngine(true, state.effectiveHz, state.gas || 0);
       });
 
       requestAnimationFrame(drawLoop);
