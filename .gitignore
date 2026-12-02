@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+*.zip
+*.tar.gz
+.omx/
+node_modules/
+nospeaker/build/
+nospeaker/nospeaker
+V8DeckApp/build/
+V8DeckApp/dist/
+bb-plugin-v8-deck/dist/
+bb-plugin-v8-deck/bin/nospeaker
+web-companion/.artifacts/

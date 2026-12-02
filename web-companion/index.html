@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>V8 Companion</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html,body{height:100%;margin:0;background:#07090d;overflow:hidden;overscroll-behavior:none}
+  body{font:500 12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d2de;-webkit-user-select:none;user-select:none}
+  #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  #caption{position:fixed;left:0;right:0;bottom:calc(54px + env(safe-area-inset-bottom));text-align:center;font-size:13px;
+    letter-spacing:.12em;text-transform:uppercase;opacity:0;transition:opacity .35s;pointer-events:none;text-shadow:0 2px 12px #000}
+  #hint{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));text-align:center;font-size:11px;letter-spacing:.1em;
+    color:#aab4c2;opacity:1;transition:opacity .8s;pointer-events:none;padding:0 12px;text-shadow:0 1px 10px #000,0 0 3px #000}
+  #hint.pulse{animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  #help{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,7,10,.72);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:10;padding:76px 14px 14px;box-sizing:border-box}
+  #help[hidden]{display:none}
+  #help .card{max-width:520px;width:100%;max-height:100%;overflow:auto;background:rgba(16,20,27,.92);border:1px solid rgba(255,255,255,.09);
+    border-radius:18px;padding:18px 20px;box-sizing:border-box}
+  #help h2{margin:0 0 10px;font-size:12px;letter-spacing:.16em;color:#ff8a3d}
+  #help table{width:100%;border-collapse:collapse}
+  #help td{padding:5px 0;vertical-align:top;border-top:1px solid rgba(255,255,255,.06)}
+  #help td:first-child{color:#fff;white-space:nowrap;padding-right:14px}
+  #help p{color:#8e99a8;margin:10px 0 0}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="caption"></div>
+<div id="hint" class="pulse">ТОРКНИСЬ, ЩОБ РОЗБУДИТИ</div>
+<div id="help" hidden>
+  <div class="card">
+    <h2>ЖЕСТИ</h2>
+    <table>
+      <tr><td>Дотик</td><td>привітання; висота звуку залежить від місця</td></tr>
+      <tr><td>Подвійний дотик</td><td>EVE сміється, WALL·E каже «та-да»</td></tr>
+      <tr><td>Погладити</td><td>муркоче, очі мружаться</td></tr>
+      <tr><td>Полоскотати</td><td>швидко туди-сюди: регоче</td></tr>
+      <tr><td>Сильно натиснути</td><td>EVE заряджає гармату, WALL·E пресує кубик. Відпусти для пострілу</td></tr>
+      <tr><td>Нема Force Touch</td><td>тримай палець на місці або тримай пробіл</td></tr>
+      <tr><td>Нахил, струс</td><td>телефон: персонаж з’їжджає, від струсу паморочиться</td></tr>
+      <tr><td>Кришка Mac</td><td>стежить за кутом; майже закрита: ховається</td></tr>
+      <tr><td>Клавіші</td><td>1 EVE · 2 WALL·E · 3 разом · пробіл сила · будь-яка літера: писк</td></tr>
+    </table>
+    <p>SPK грає в динаміки цього пристрою. PAD грає мотором трекпада на Mac, де працює сервер.</p>
+    <p>Окрема апка: Safari → Файл → «Додати в Dock», або «Встановити» в Chrome.</p>
+  </div>
+</div>
+<script src="dock.js" data-active="duo"></script>
+<script>
+"use strict";
+const qs = new URLSearchParams(location.search);
+const MUTE = qs.get("mute") === "1";
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const now = () => performance.now() / 1000;
+
+// ───────────────────────── sound (speakers) ─────────────────────────
+// The trackpad motor updates pitch every 14 ms. The synth keeps that stair, so both outputs sound related.
+const Sound = (() => {
+  let ctx = null, master = null, noiseBuf = null;
+  const api = { on: true };
+  function ensure() {
+    if (MUTE) return null;
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.ratio.value = 5;
+      master = ctx.createGain(); master.gain.value = 0.55;
+      master.connect(comp); comp.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  api.ensure = ensure;
+  api.chirp = (f0, f1, dur, { at = 0, harm = 1.5, hgain = 0.45, level = 0.8, type = "sine", lp = 0 } = {}) => {
+    const c = ensure();
+    if (!c || !api.on) return;
+    const t0 = c.currentTime + 0.02 + at;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(level, t0 + Math.min(0.02, dur / 6));
+    g.gain.linearRampToValueAtTime(level * 0.7, t0 + dur * 0.92);
+    g.gain.linearRampToValueAtTime(0, t0 + dur + 0.015);
+    if (lp) {
+      const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = lp; f.Q.value = 0.7;
+      g.connect(f); f.connect(master);
+    } else g.connect(master);
+    const voice = (mult, gain) => {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = type; og.gain.value = gain;
+      const n = Math.max(1, Math.round(dur / 0.014));
+      for (let i = 0; i <= n; i++) o.frequency.setValueAtTime(f0 * Math.pow(f1 / f0, i / n) * mult, t0 + (i / n) * dur);
+      o.connect(og); og.connect(g); o.start(t0); o.stop(t0 + dur + 0.04);
+    };
+    voice(1, 1);
+    if (harm > 0) voice(harm, hgain);
+  };
+  api.noise = (dur, { at = 0, level = 0.5, f = 1800, f1 = 0, q = 1.2 } = {}) => {
+    const c = ensure();
+    if (!c || !api.on) return;
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t0 = c.currentTime + 0.02 + at;
+    const s = c.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const bf = c.createBiquadFilter(); bf.type = "bandpass"; bf.Q.value = q;
+    bf.frequency.setValueAtTime(f, t0);
+    if (f1) bf.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(level, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    s.connect(bf); bf.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.03);
+  };
+  api.thump = (f, dur, { at = 0, level = 0.9 } = {}) => {
+    const c = ensure();
+    if (!c || !api.on) return;
+    const t0 = c.currentTime + 0.02 + at;
+    const o = c.createOscillator(); o.type = "square";
+    o.frequency.setValueAtTime(f * 2.4, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + dur * 0.6);
+    const lpf = c.createBiquadFilter(); lpf.type = "lowpass"; lpf.frequency.value = 760;
+    const g = c.createGain();
+    g.gain.setValueAtTime(level, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(lpf); lpf.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.03);
+  };
+  // One continuous voice: purr, hum, cannon charge, compactor squeeze.
+  let drone = null;
+  api.drone = (f, level, { am = 0, amHz = 26, type = "sine", ratio = 1.5, lp = 4000 } = {}) => {
+    const c = ensure();
+    if (!c) return;
+    if (!drone) {
+      const o = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain(), amp = c.createGain(),
+        lfo = c.createOscillator(), lfoG = c.createGain(), lpf = c.createBiquadFilter(), g = c.createGain();
+      g2.gain.value = 0.45; g.gain.value = 0; lfoG.gain.value = 0; lpf.type = "lowpass";
+      o.connect(amp); o2.connect(g2); g2.connect(amp); amp.connect(lpf); lpf.connect(g); g.connect(master);
+      lfo.connect(lfoG); lfoG.connect(amp.gain);
+      o.start(); o2.start(); lfo.start();
+      drone = { o, o2, lfo, lfoG, lpf, g };
+    }
+    const t = c.currentTime, d = drone;
+    if (d.o.type !== type) { d.o.type = type; d.o2.type = type; }
+    d.o.frequency.setTargetAtTime(f, t, 0.03);
+    d.o2.frequency.setTargetAtTime(f * ratio, t, 0.03);
+    d.lfo.frequency.setTargetAtTime(amHz, t, 0.05);
+    d.lfoG.gain.setTargetAtTime(am, t, 0.05);
+    d.lpf.frequency.setTargetAtTime(lp, t, 0.05);
+    d.g.gain.setTargetAtTime(api.on ? level : 0, t, 0.04);
+  };
+  api.droneOff = () => { if (drone && ctx) drone.g.gain.setTargetAtTime(0, ctx.currentTime, 0.06); };
+  return api;
+})();
+
+// WALL·E's gritty voice: saw wave through a low-pass.
+const wv = (f0, f1, dur, o = {}) => Sound.chirp(f0, f1, dur, { type: "sawtooth", harm: 1.42, hgain: 0.5, lp: 1700, level: 0.7, ...o });
+const ev = (f0, f1, dur, o = {}) => Sound.chirp(f0, f1, dur, o);
+
+const VOICE = {
+  eve: {
+    wake() { ev(520, 1040, 0.18); ev(1040, 1560, 0.12, { at: 0.2 }); ev(1560, 2080, 0.1, { at: 0.34 }); },
+    greet() { ev(880, 1760, 0.14); ev(1320, 2240, 0.16, { at: 0.17 }); },
+    tap(x) { const f = 700 + 700 * x; ev(f, f * 1.5, 0.11, { level: 0.7 }); },
+    giggle(n = 1) { for (let k = 0; k < n; k++) [1180, 1480, 1320, 1860].forEach((f, i) => ev(f, f * 1.32, 0.075, { at: k * 0.4 + i * 0.09, level: 0.85 })); },
+    scan(level = 0.6) { ev(1480, 2400, 0.24, { harm: 1.25, level }); },
+    sad() { ev(1200, 700, 0.3, { level: 0.6 }); },
+    sleep() { ev(1320, 880, 0.3, { level: 0.35 }); ev(880, 520, 0.5, { at: 0.32, level: 0.25 }); },
+    yes() { ev(1320, 1760, 0.07); ev(1320, 1760, 0.07, { at: 0.11 }); },
+    whoa() { ev(1500, 900, 0.2); ev(900, 1400, 0.16, { at: 0.21 }); },
+    dizzy() { for (let i = 0; i < 6; i++) ev(i % 2 ? 1300 : 900, i % 2 ? 900 : 1300, 0.12, { at: i * 0.13, level: 0.55 }); },
+    blast(power) {
+      Sound.noise(0.36, { f: 2800, f1: 280, level: 0.5 + 0.4 * power, q: 0.9 });
+      Sound.chirp(2000, 130, 0.32, { type: "sawtooth", harm: 0.5, level: 0.5 + 0.3 * power, lp: 2600 });
+      ev(990, 1480, 0.1, { at: 0.5, level: 0.6 }); ev(1480, 1980, 0.14, { at: 0.61, level: 0.6 });
+    },
+    key(f) { ev(f, f * 1.12, 0.045, { level: 0.4, harm: 0 }); },
+  },
+  walle: {
+    wake() {
+      [392, 494, 587, 784].forEach((f, i) => Sound.chirp(f, f, i === 3 ? 0.3 : 0.11, { at: i * 0.13, type: "triangle", harm: 2, hgain: 0.3, level: 0.6 }));
+      wv(200, 330, 0.18, { at: 0.74 });
+    },
+    greet() { wv(210, 340, 0.16); wv(320, 480, 0.14, { at: 0.2 }); },
+    tap(x) { const f = 180 + 150 * x; wv(f, f * 1.45, 0.12); },
+    tada() { [262, 330, 392, 523].forEach((f, i) => wv(f, f * 1.02, i === 3 ? 0.24 : 0.085, { at: i * 0.1, lp: 2400 })); },
+    laugh() { for (let i = 0; i < 7; i++) wv(i % 2 ? 300 : 240, i % 2 ? 250 : 330, 0.07, { at: i * 0.085, level: 0.75 }); },
+    scan(level = 0.6) { wv(145, 290, 0.22, { level }); },
+    sad() { wv(300, 170, 0.34, { level: 0.6 }); },
+    sleep() { wv(240, 150, 0.3, { level: 0.4 }); wv(150, 90, 0.5, { at: 0.32, level: 0.35 }); },
+    yes() { wv(260, 340, 0.08); wv(260, 340, 0.08, { at: 0.12 }); },
+    whoa() { wv(380, 200, 0.22); wv(200, 300, 0.16, { at: 0.24 }); },
+    dizzy() { for (let i = 0; i < 6; i++) wv(i % 2 ? 260 : 180, i % 2 ? 180 : 260, 0.12, { at: i * 0.13, level: 0.6 }); },
+    crunch(power) {
+      [82, 118, 74, 136].forEach((f, i) => Sound.thump(f, 0.07, { at: i * 0.058, level: 0.7 + 0.25 * power }));
+      Sound.noise(0.26, { f: 900, q: 0.8, level: 0.3 });
+    },
+    key(f) { wv(f / 4, f / 4 * 1.1, 0.05, { level: 0.45, harm: 0 }); },
+  },
+};
+
+// ───────────────────────── real trackpad (through the server) ─────────────────────────
+const Pad = {
+  on: false, last: 0,
+  cue(name) { if (this.on && window.V8Dock) V8Dock.post("c/cue", { cue: name }); },
+  touch(x, y, p, down) {
+    if (!this.on || !window.V8Dock) return;
+    const t = performance.now();
+    if (down && t - this.last < 60) return;
+    this.last = t;
+    V8Dock.post("c/touch", { x, y: 1 - y, p, down });
+  },
+};
+
+// ───────────────────────── stage ─────────────────────────
+const stage = document.getElementById("stage");
+const g = stage.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  stage.width = Math.round(W * DPR); stage.height = Math.round(H * DPR);
+}
+addEventListener("resize", resize); resize();
+
+const EVE_CYAN = "89,200,255";
+function makeChar(kind) {
+  return {
+    kind, asleep: true, charge: 0, bars: 0, ox: 0,
+    cur: { open: 0.05, squint: 0, smile: 0, tiltL: 0, tiltR: 0, gx: 0, gy: 0.5, size: 1, glow: 0.3, neck: 0.12, dilate: 0.5, shake: 0, roll: 0 },
+    pose: null, poseUntil: 0, overlay: "none", overlayUntil: 0,
+    blinkAt: -9, nextBlink: 2 + Math.random() * 3,
+    idleGX: 0, idleGY: 0, nextIdle: 3, lookPartnerUntil: 0, focus: 0,
+  };
+}
+const chars = { eve: makeChar("eve"), walle: makeChar("walle") };
+let mode = ["eve", "walle", "duo"].includes(qs.get("c")) ? qs.get("c") : "duo";
+let slots = [];           // [{ch, x, y, s}]
+const fx = { emotes: [], rings: [], cubes: [], bolts: [], flash: 0, dust: [] };
+for (let i = 0; i < 70; i++) fx.dust.push({ x: Math.random(), y: Math.random(), z: rand(0.3, 1), tw: rand(0, TAU) });
+
+const ptr = { x: 0, y: 0, down: false, t0: 0, path: 0, lastX: 0, lastY: 0, ax: 0, ay: 0, stillSince: 0, dirX: 0, seg: 0, revs: [],
+  stroking: false, charging: false, chargeMax: 0, lastTapAt: -9, activeAt: -99, realForce: false, forceRaw: 0, p: 0, woke: false, lastTickle: -9, lastEmote: 0 };
+const keys = { space: false, spaceAt: 0, lastKeyAt: 0 };
+const tilt = { x: 0, y: 0, whoa: false, shakes: [], lastShake: -9, asked: false };
+const lidState = { deg: null, hidden: false };
+let lastActivity = now(), focusChar = chars.eve;
+
+function layout() {
+  const top = 70, availH = H - top;
+  if (mode === "duo") {
+    if (H > W * 1.15) {
+      const s = Math.min(W / 520, availH / 2 / 330);
+      slots = [{ ch: chars.eve, x: W / 2, y: top + availH * 0.24, s }, { ch: chars.walle, x: W / 2, y: top + availH * 0.68, s }];
+    } else {
+      const s = Math.min(W / 1180, availH / 600);
+      const y = top + availH * 0.44;
+      slots = [{ ch: chars.walle, x: W * 0.27, y, s }, { ch: chars.eve, x: W * 0.73, y, s }];
+    }
+  } else {
+    const s = Math.min(W / 600, availH / 600);
+    slots = [{ ch: chars[mode], x: W / 2, y: top + availH * 0.44, s }];
+  }
+}
+function slotOf(ch) { return slots.find((s) => s.ch === ch) || slots[0]; }
+function charAt(x, y) {
+  let best = slots[0], bd = Infinity;
+  for (const s of slots) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } }
+  return best.ch;
+}
+const visible = () => slots.map((s) => s.ch);
+
+// ───────────────────────── reactions ─────────────────────────
+const captionEl = document.getElementById("caption"), hintEl = document.getElementById("hint");
+let captionTimer = 0;
+function say(text) {
+  captionEl.textContent = text; captionEl.style.opacity = "0.9";
+  clearTimeout(captionTimer); captionTimer = setTimeout(() => { captionEl.style.opacity = "0"; }, 1700);
+}
+function emote(ch, text) {
+  const s = slotOf(ch);
+  fx.emotes.push({ x: s.x + ch.ox + rand(-40, 40) * s.s, y: s.y - 110 * s.s, vy: -42, text, life: 1.5, max: 1.5,
+    color: ch.kind === "eve" ? `rgb(${EVE_CYAN})` : "#f0c060", size: 30 * s.s });
+}
+function react(ch, pose, dur, overlay) {
+  ch.pose = pose; ch.poseUntil = now() + dur;
+  if (overlay) { ch.overlay = overlay; ch.overlayUntil = now() + dur; }
+}
+function activity() { lastActivity = now(); }
+
+function wake(ch, quiet) {
+  if (!ch.asleep) return;
+  ch.asleep = false;
+  react(ch, { open: 1.25, size: 1.1, glow: 1.2, dilate: 0.9 }, 0.7);
+  if (!quiet) { VOICE[ch.kind].wake(); Pad.cue("greet"); }
+  emote(ch, "!");
+  if (ch.kind === "walle") { ch.bars = 0; for (let i = 1; i <= 6; i++) setTimeout(() => { ch.bars = i; }, i * 110); }
+}
+function wakeAll(first, quiet) {
+  wake(first, quiet);
+  for (const ch of visible()) if (ch !== first) setTimeout(() => wake(ch, quiet), 520);
+  say(first.kind === "eve" ? "прокинулась" : "прокинувся");
+  hintEl.classList.remove("pulse");
+  hintEl.textContent = "ДОТИК · ПОГЛАДЬ · ПОЛОСКОЧИ · НАТИСНИ СИЛЬНО · 1 2 3";
+  setTimeout(() => { hintEl.style.opacity = "0"; }, 7000);
+}
+function sleepAll(quiet) {
+  let any = false;
+  for (const ch of Object.values(chars)) if (!ch.asleep) { ch.asleep = true; ch.bars = 0; any = any || visible().includes(ch); }
+  if (any && !quiet) { VOICE[visible()[0].kind].sleep(); say("zzz"); }
+  Sound.droneOff();
+}
+function tap(ch, nx) {
+  if (ch.kind === "eve") { VOICE.eve.tap(nx); react(ch, { open: 1.18, size: 1.12, roll: 8 }, 0.45); say("привіт?"); if (Math.random() < 0.4) emote(ch, "?"); }
+  else { VOICE.walle.tap(nx); react(ch, { open: 1.1, dilate: 0.95, tiltL: 18, tiltR: 4, roll: -6 }, 0.5); say("о-о?"); if (Math.random() < 0.4) emote(ch, "?"); }
+  Pad.cue("blip");
+}
+function doubleTap(ch) {
+  if (ch.kind === "eve") { VOICE.eve.giggle(); react(ch, { smile: 1, glow: 1.2 }, 1.1); emote(ch, "♪"); say("хі-хі"); Pad.cue("giggle"); }
+  else { VOICE.walle.tada(); react(ch, { open: 1.2, tiltL: -4, tiltR: -4, dilate: 0.9, neck: 1.15 }, 0.9); emote(ch, "!"); say("та-да!"); Pad.cue("greet"); }
+}
+function tickle(ch) {
+  if (ch.kind === "eve") { VOICE.eve.giggle(2); react(ch, { smile: 1, glow: 1.25, size: 1.06, shake: 0.5 }, 1.2); Pad.cue("giggle"); }
+  else { VOICE.walle.laugh(); react(ch, { open: 0.55, smile: 1, shake: 0.9, tiltL: 2, tiltR: 2 }, 1.0); Pad.cue("greet"); }
+  emote(ch, "ха"); setTimeout(() => emote(ch, "ха"), 220);
+  ptr.lastEmote = now(); ptr.stroking = false; ptr.path = 0; Sound.droneOff();   // the laugh wins over the purr
+  say("лоскотно!");
+}
+function release(ch) {
+  const power = clamp((ptr.chargeMax - 0.6) / 0.4);
+  ptr.charging = false; ch.charge = 0; Sound.droneOff();
+  const s = slotOf(ch);
+  if (ch.kind === "eve") {
+    VOICE.eve.blast(power);
+    const tx = ptr.x, ty = ptr.y;
+    fx.bolts.push({ x0: s.x + ch.ox + 190 * s.s, y0: s.y + 150 * s.s, x1: tx, y1: ty, t0: now(), dur: 0.16, power });
+    setTimeout(() => { fx.flash = 0.25 + 0.3 * power; for (let i = 0; i < 3; i++) fx.rings.push({ x: tx, y: ty, r: 6, vr: 260 + i * 160, life: 0.55, max: 0.55 }); }, 160);
+    react(ch, { open: 1.25, size: 1.1, glow: 1.3 }, 0.45);
+    setTimeout(() => react(ch, { smile: 1, glow: 1.15 }, 0.9), 480);
+    say("бах!"); Pad.cue("scan");
+  } else {
+    VOICE.walle.crunch(power);
+    react(ch, { open: 0.4, shake: 1, dilate: 0.2, neck: 0.75 }, 0.35);
+    setTimeout(() => {
+      fx.cubes.push({ x: s.x + ch.ox, y: s.y + 150 * s.s, vx: rand(-160, 160), vy: -420 - 160 * power, rot: 0, vr: rand(-6, 6), size: (30 + 18 * power) * s.s, born: now() });
+      if (fx.cubes.length > 12) fx.cubes.shift();
+      VOICE.walle.tada(); react(ch, { open: 1.2, dilate: 0.9, tiltL: -3, tiltR: -3, neck: 1.12 }, 0.9); emote(ch, "!");
+    }, 380);
+    say("кубик!"); Pad.cue("crunch");
+  }
+}
+function shaken() {
+  for (const ch of visible()) { if (ch.asleep) wake(ch, true); react(ch, { open: 1.1, shake: 0.6 }, 2.2, "dizzy"); emote(ch, "@"); }
+  VOICE[visible()[0].kind].dizzy(); say("паморочиться…"); Pad.cue("giggle");
+}
+
+function setMode(id, announce = true) {
+  mode = id; layout();
+  history.replaceState(null, "", `?c=${id}${MUTE ? "&mute=1" : ""}`);
+  if (window.V8Dock) V8Dock.setActive(id);
+  const anyAwake = Object.values(chars).some((c) => !c.asleep);
+  if (anyAwake) {
+    for (const ch of visible()) { const was = ch.asleep; ch.asleep = false; if (ch.kind === "walle" && was) ch.bars = 6; }
+    if (announce) { const ch = visible()[0]; VOICE[ch.kind].greet(); react(ch, { open: 1.2, size: 1.08 }, 0.5); Pad.cue("greet"); }
+  }
+  activity();
+}
+
+// ───────────────────────── input ─────────────────────────
+function pointerPos(e) { ptr.x = e.clientX; ptr.y = e.clientY; ptr.activeAt = now(); }
+function askMotionPermission() {
+  if (tilt.asked) return; tilt.asked = true;
+  for (const Ev of [window.DeviceOrientationEvent, window.DeviceMotionEvent]) {
+    if (Ev && typeof Ev.requestPermission === "function") Ev.requestPermission().catch(() => {});
+  }
+}
+stage.addEventListener("pointerdown", (e) => {
+  stage.setPointerCapture(e.pointerId);
+  Sound.ensure(); pointerPos(e); activity();
+  const t = now();
+  Object.assign(ptr, { down: true, t0: t, path: 0, lastX: ptr.x, lastY: ptr.y, ax: ptr.x, ay: ptr.y, stillSince: t, dirX: 0, seg: 0, revs: [], stroking: false, chargeMax: 0 });
+  focusChar = charAt(ptr.x, ptr.y);
+  ptr.woke = focusChar.asleep;
+  if (focusChar.asleep) wakeAll(focusChar);
+});
+stage.addEventListener("pointermove", (e) => {
+  pointerPos(e);
+  if (e.pointerType !== "mouse" && e.pressure > 0 && e.pressure !== 0.5 && e.pressure !== 1) { ptr.realForce = true; ptr.forceRaw = e.pressure; }
+  if (!ptr.down) { focusChar = charAt(ptr.x, ptr.y); return; }
+  activity();
+  const t = now(), dx = ptr.x - ptr.lastX, dy = ptr.y - ptr.lastY;
+  ptr.path += Math.hypot(dx, dy); ptr.lastX = ptr.x; ptr.lastY = ptr.y;
+  if (Math.hypot(ptr.x - ptr.ax, ptr.y - ptr.ay) > 7) { ptr.ax = ptr.x; ptr.ay = ptr.y; ptr.stillSince = t; }
+  if (Math.abs(dx) > 1.2) {
+    const d = Math.sign(dx);
+    if (d !== ptr.dirX) { if (ptr.dirX && ptr.seg > 10) ptr.revs.push(t); ptr.seg = 0; ptr.dirX = d; }
+    ptr.seg += Math.abs(dx);
+  }
+  ptr.revs = ptr.revs.filter((r) => t - r < 0.75);
+  if (ptr.revs.length >= 4 && t - ptr.lastTickle > 1.1 && !ptr.charging && !focusChar.asleep) { ptr.lastTickle = t; ptr.revs = []; tickle(focusChar); }
+  if (ptr.path > 28 && !ptr.charging) ptr.stroking = true;
+});
+function pointerEnd() {
+  if (!ptr.down) return;
+  const t = now(), dur = t - ptr.t0, ch = focusChar;
+  ptr.down = false; ptr.forceRaw = 0;
+  if (ptr.charging) release(ch);
+  else if (!ptr.woke && dur < 0.3 && ptr.path < 14) {
+    if (t - ptr.lastTapAt < 0.36) { ptr.lastTapAt = -9; doubleTap(ch); }
+    else { ptr.lastTapAt = t; tap(ch, clamp(ptr.x / W)); }
+  }
+  ptr.stroking = false; Sound.droneOff();
+  Pad.touch(clamp(ptr.x / W), clamp(ptr.y / H), 0, false);
+  askMotionPermission();
+}
+stage.addEventListener("pointerup", pointerEnd);
+stage.addEventListener("pointercancel", pointerEnd);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+// Safari + Force Touch trackpad: 0..1 before the click, 1..2 click, up to 3 deep press.
+document.addEventListener("webkitmouseforcechanged", (e) => { if (e.webkitForce > 0) { ptr.realForce = true; ptr.forceRaw = clamp(e.webkitForce / 2.5); } }, true);
+document.addEventListener("webkitmouseforcewillbegin", (e) => e.preventDefault(), true);
+
+const KEY_SCALE = [880, 988, 1047, 1245, 1319, 1397, 1568, 1760];
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const help = document.getElementById("help");
+  if (e.key === "Escape") { help.hidden = true; return; }
+  if (e.key === "?" || e.key === "h") { help.hidden = !help.hidden; return; }
+  Sound.ensure(); activity();
+  if (e.key === "1") return setMode("eve");
+  if (e.key === "2") return setMode("walle");
+  if (e.key === "3") return setMode("duo");
+  if (e.key === " ") {
+    e.preventDefault();
+    if (!keys.space) { keys.space = true; keys.spaceAt = now(); ptr.chargeMax = 0; if (focusChar.asleep) wakeAll(focusChar); }
+    return;
+  }
+  if (e.key.length === 1 && !e.repeat) {
+    const t = now();
+    if (t - keys.lastKeyAt < 0.04) return;
+    keys.lastKeyAt = t;
+    const ch = visible()[e.key.charCodeAt(0) % visible().length];
+    if (ch.asleep) return wakeAll(ch);
+    VOICE[ch.kind].key(KEY_SCALE[e.key.charCodeAt(0) % KEY_SCALE.length]);
+    react(ch, { gy: 0.9, open: 0.9 }, 0.18);
+  }
+});
+addEventListener("keyup", (e) => {
+  if (e.key === " " && keys.space) { keys.space = false; if (ptr.charging) release(focusChar); Sound.droneOff(); }
+});
+
+// phone sensors
+addEventListener("deviceorientation", (e) => {
+  if (e.gamma == null) return;
+  tilt.x = clamp(e.gamma / 40, -1, 1); tilt.y = clamp(((e.beta ?? 45) - 45) / 45, -1, 1);
+  if (window.V8Dock) V8Dock.setSensor(`↔ ${Math.round(e.gamma)}°`);
+  if (Math.abs(e.gamma) > 28 && !tilt.whoa) {
+    tilt.whoa = true; activity();
+    for (const ch of visible()) if (!ch.asleep) { react(ch, { open: 1.25, size: 1.08, dilate: 0.95 }, 0.7); VOICE[ch.kind].whoa(); emote(ch, "!"); break; }
+    say("ого!");
+  } else if (Math.abs(e.gamma) < 12) tilt.whoa = false;
+});
+addEventListener("devicemotion", (e) => {
+  const a = e.acceleration; if (!a || a.x == null) return;
+  if (Math.hypot(a.x, a.y, a.z) > 13) {
+    const t = now(); tilt.shakes.push(t); tilt.shakes = tilt.shakes.filter((s) => t - s < 0.7);
+    if (tilt.shakes.length >= 3 && t - tilt.lastShake > 2.6) { tilt.lastShake = t; tilt.shakes = []; activity(); shaken(); }
+  }
+});
+// MacBook lid angle (read by the server)
+addEventListener("v8dock:lid", (e) => {
+  const deg = e.detail.deg, prev = lidState.deg; lidState.deg = deg;
+  if (prev == null || Math.abs(deg - prev) < 3) return;
+  activity();
+  const awake = visible().filter((c) => !c.asleep);
+  if (!awake.length) return;
+  if (deg < 60 && !lidState.hidden) {
+    lidState.hidden = true;
+    for (const ch of awake) react(ch, { gy: -1, squint: 0.5, neck: 0.35, tiltL: ch.kind === "walle" ? 24 : -14, tiltR: ch.kind === "walle" ? 24 : 14 }, 2.5);
+    VOICE[awake[0].kind].sad(); say("не закривай!");
+  } else if (deg >= 75 && lidState.hidden) {
+    lidState.hidden = false;
+    for (const ch of awake) react(ch, { smile: 1, open: 1.15 }, 1.0);
+    VOICE[awake[0].kind].yes(); say("фух");
+  } else {
+    for (const ch of awake) react(ch, { gy: -1, open: 1.12 }, 0.9, ch.kind === "eve" ? "scan" : undefined);
+    VOICE[awake[0].kind].scan(0.5); say(`кришка ${Math.round(deg)}°`); Pad.cue("scan");
+  }
+});
+
+// dock
+addEventListener("v8dock:select", (e) => { if (["eve", "walle", "duo"].includes(e.detail.id)) { e.preventDefault(); Sound.ensure(); setMode(e.detail.id); } });
+addEventListener("v8dock:output", (e) => { Sound.on = e.detail.mode !== "pad"; Pad.on = e.detail.mode !== "spk"; if (!Sound.on) Sound.droneOff(); });
+addEventListener("v8dock:stop", () => sleepAll(true));
+addEventListener("v8dock:help", () => { const h = document.getElementById("help"); h.hidden = !h.hidden; });
+document.getElementById("help").addEventListener("click", (e) => { if (e.target.id === "help") e.currentTarget.hidden = true; });
+
+function pressureNow(t) {
+  if (!ptr.down && !keys.space) return 0;
+  if (ptr.down && ptr.realForce) return clamp(ptr.forceRaw);
+  const held = keys.space ? t - keys.spaceAt : t - ptr.stillSince;   // no force sensor: hold still to press harder
+  return held < 0.45 ? 0.25 : clamp(0.25 + ((held - 0.45) / 1.0) * 0.75);
+}
+
+// ───────────────────────── update ─────────────────────────
+function update(t, dt) {
+  const p = pressureNow(t); ptr.p = p;
+  if (window.V8Dock) V8Dock.setPressure(p);
+  const ch = focusChar, engaged = (ptr.down || keys.space) && !ch.asleep && visible().includes(ch);
+  if (engaged) {
+    activity();
+    const nx = clamp(ptr.x / W), ny = clamp(ptr.y / H);
+    if (!ptr.charging && p > 0.62) { ptr.charging = true; ptr.stroking = false; say(ch.kind === "eve" ? "заряджаю…" : "пресую…"); }
+    if (ptr.charging) {
+      ptr.chargeMax = Math.max(ptr.chargeMax, p);
+      ch.charge = clamp((p - 0.5) / 0.5);
+      if (ch.kind === "eve") Sound.drone(300 * Math.pow(2, ch.charge * 2.6), 0.16 + 0.2 * ch.charge, { type: "sawtooth", am: 0.3, amHz: 40 + 60 * ch.charge, lp: 3200 });
+      else Sound.drone(60 + 50 * ch.charge, 0.34, { type: "sawtooth", am: 0.6, amHz: 16 + 20 * ch.charge, lp: 500 + 700 * ch.charge, ratio: 2.02 });
+      if (p < 0.4) release(ch);
+    } else if (ptr.stroking) {
+      if (ch.kind === "eve") Sound.drone(620 + 520 * nx, 0.2 + 0.2 * p, { am: 0.45, amHz: 24 + 10 * p });
+      else Sound.drone(110 + 90 * nx, 0.26, { type: "sawtooth", am: 0.4, amHz: 14, lp: 950 });
+      if (t - ptr.lastEmote > 1.3) { ptr.lastEmote = t; emote(ch, "♪"); say(ch.kind === "eve" ? "мрр…" : "гу-у…"); }
+    }
+    Pad.touch(nx, ny, p, true);
+  }
+
+  // idle life
+  const idle = t - lastActivity;
+  if (idle > 45) sleepAll(false);
+  for (const s of slots) {
+    const c = s.ch;
+    if (!c.asleep && t > c.nextIdle) {
+      c.nextIdle = t + rand(2.5, 6);
+      c.idleGX = rand(-0.8, 0.8); c.idleGY = rand(-0.5, 0.4);
+      if (mode === "duo" && Math.random() < 0.35) c.lookPartnerUntil = t + rand(1.2, 2.4);
+      if (idle > 6 && idle < 30 && Math.random() < 0.1) { VOICE[c.kind].scan(0.22); if (c.kind === "eve") react(c, {}, 0.6, "scan"); }
+    }
+    updateChar(c, s, t, dt, idle);
+  }
+
+  // effects
+  for (const e of fx.emotes) { e.y += e.vy * dt; e.life -= dt; }
+  fx.emotes = fx.emotes.filter((e) => e.life > 0);
+  for (const r of fx.rings) { r.r += r.vr * dt; r.life -= dt; }
+  fx.rings = fx.rings.filter((r) => r.life > 0);
+  fx.bolts = fx.bolts.filter((b) => t - b.t0 < b.dur + 0.1);
+  fx.flash = Math.max(0, fx.flash - dt * 1.6);
+  const ground = H - 10;
+  for (const c of fx.cubes) {
+    c.vy += 1500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+    if (c.y > ground - c.size / 2) { c.y = ground - c.size / 2; c.vy *= -0.32; c.vx *= 0.6; c.vr *= 0.4; if (Math.abs(c.vy) < 40) { c.vy = 0; c.rot = Math.round(c.rot / (Math.PI / 2)) * (Math.PI / 2); c.vr = 0; } }
+    if (c.x < c.size / 2) { c.x = c.size / 2; c.vx *= -0.5; }
+    if (c.x > W - c.size / 2) { c.x = W - c.size / 2; c.vx *= -0.5; }
+  }
+}
+
+function updateChar(ch, slot, t, dt, idle) {
+  const s = slot.s, walle = ch.kind === "walle", isFocus = focusChar === ch;
+  const P = { open: 1, squint: 0, smile: 0.12, tiltL: walle ? 10 : 0, tiltR: walle ? 10 : 0, gx: 0, gy: 0, size: 1, glow: 0.9, neck: 1, dilate: 0.5, shake: 0, roll: 0 };
+  if (ch.asleep) Object.assign(P, { open: 0.05, glow: 0.3, neck: 0.12, gy: 0.6, tiltL: walle ? 4 : 0, tiltR: walle ? 4 : 0 });
+  else {
+    let gx, gy;
+    if (t - ptr.activeAt < 3.5) {
+      gx = (ptr.x - slot.x) / (260 * s); gy = (ptr.y - slot.y) / (200 * s);
+      const near = 1 - clamp(Math.hypot(ptr.x - slot.x, ptr.y - slot.y) / (340 * s));
+      P.size = 1 + 0.08 * near; P.dilate = 0.5 + 0.35 * near;
+    } else if (t < ch.lookPartnerUntil && slots.length > 1) {
+      const other = slots.find((o) => o.ch !== ch);
+      gx = Math.sign(other.x - slot.x) * 0.9; gy = Math.sign(other.y - slot.y) * 0.7;
+    } else { gx = ch.idleGX; gy = ch.idleGY; }
+    P.gx = clamp(gx + tilt.x * 0.8, -1, 1); P.gy = clamp(gy + tilt.y * 0.4, -1, 1); P.roll = P.gx * 4;
+    if (idle > 28) { P.open = 0.5; P.glow = 0.6; P.neck = 0.8; }
+    if (isFocus && ptr.down && ptr.stroking) Object.assign(P, walle ? { open: 0.6, tiltL: 15, tiltR: 15, dilate: 0.8, smile: 1 } : { smile: 1, glow: 1.12 });
+    if (isFocus && ptr.charging) {
+      const c = ch.charge;
+      Object.assign(P, walle ? { squint: 0.5 * c, shake: 0.3 + 0.7 * c, dilate: 0.15, tiltL: -2, tiltR: -2, neck: 0.8 }
+        : { squint: 0.5 + 0.3 * c, tiltL: 18, tiltR: -18, glow: 1.25, smile: 0 });
+    }
+  }
+  const target = ch.pose && t < ch.poseUntil ? Object.assign(P, ch.pose) : P;
+  for (const k in ch.cur) ch.cur[k] += (target[k] - ch.cur[k]) * (1 - Math.exp(-dt * (k === "open" ? 20 : 11)));
+  ch.ox += (tilt.x * 70 * s - ch.ox) * (1 - Math.exp(-dt * 4));
+  ch.focus += (ch.cur.dilate - 0.5) * dt * 6 + dt * 0.15;
+  if (!ch.asleep && t > ch.nextBlink) { ch.blinkAt = t; ch.nextBlink = t + rand(2, 5.5); }
+  if (t > ch.overlayUntil) ch.overlay = "none";
+}
+function blinkFactor(ch, t) { const d = t - ch.blinkAt; return d < 0.15 ? Math.abs(d - 0.075) / 0.075 : 1; }
+
+// ───────────────────────── drawing ─────────────────────────
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+function drawBackground(t) {
+  const duo = mode === "duo", vertical = duo && slots[0].x === slots[1].x;
+  const cool = ["#0a1626", "#05070b"], warm = ["#1d140a", "#080604"];
+  const fill = (cols, x, w) => { const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, cols[0]); lg.addColorStop(1, cols[1]); g.fillStyle = lg; g.fillRect(x, 0, w, H); };
+  if (!duo) fill(mode === "eve" ? cool : warm, 0, W);
+  else if (vertical) { const lg = g.createLinearGradient(0, 0, 0, H); lg.addColorStop(0, cool[0]); lg.addColorStop(0.5, "#07080b"); lg.addColorStop(1, warm[0]); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
+  else { const lg = g.createLinearGradient(0, 0, W, 0); lg.addColorStop(0, warm[0]); lg.addColorStop(0.5, "#07080b"); lg.addColorStop(1, cool[0]); g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.6)"); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+  const px = (ptr.x / W - 0.5) * 14 + tilt.x * 30;
+  for (const d of fx.dust) {
+    d.y -= 0.004 * d.z * (1 / 60); if (d.y < 0) d.y = 1;
+    const a = 0.12 + 0.2 * d.z * (0.5 + 0.5 * Math.sin(t * 0.8 + d.tw));
+    g.fillStyle = `rgba(200,215,235,${a.toFixed(3)})`;
+    g.fillRect(((d.x * W - px * d.z) % W + W) % W, d.y * H, 1.4 * d.z + 0.4, 1.4 * d.z + 0.4);
+  }
+}
+
+function drawEve(ch, slot, t) {
+  const c = ch.cur, s = slot.s;
+  const bob = Math.sin(t * 1.6 + 1) * 7 * s * (ch.asleep ? 0.25 : 1);
+  const shake = Math.sin(t * 52) * 4 * s * c.shake;
+  const cx = slot.x + ch.ox + shake, cy = slot.y + bob + (1 - clamp(c.neck)) * 46 * s;
+  const glow = clamp(c.glow, 0, 1.4);
+  const aura = g.createRadialGradient(cx, cy, 30 * s, cx, cy, 340 * s);
+  aura.addColorStop(0, `rgba(${EVE_CYAN},${(0.11 * glow).toFixed(3)})`); aura.addColorStop(1, `rgba(${EVE_CYAN},0)`);
+  g.fillStyle = aura; g.fillRect(cx - 340 * s, cy - 340 * s, 680 * s, 680 * s);
+  // body
+  const bg = g.createLinearGradient(0, cy + 100 * s, 0, cy + 430 * s);
+  bg.addColorStop(0, "#e6ebf2"); bg.addColorStop(1, "#77828f");
+  g.fillStyle = bg; g.beginPath(); g.ellipse(cx, cy + 290 * s, 112 * s, 196 * s, 0, 0, TAU); g.fill();
+  g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(cx, cy + 112 * s, 96 * s, 16 * s, 0, 0, TAU); g.fill();
+  // cannon orb while charging
+  if (ch.charge > 0.02) {
+    const ox = cx + 190 * s, oy = cy + 150 * s, r = (8 + 28 * ch.charge) * s;
+    const og = g.createRadialGradient(ox, oy, 0, ox, oy, r * 2.4);
+    og.addColorStop(0, "rgba(255,255,255,.95)"); og.addColorStop(0.35, `rgba(${EVE_CYAN},.8)`); og.addColorStop(1, `rgba(${EVE_CYAN},0)`);
+    g.fillStyle = og; g.beginPath(); g.arc(ox, oy, r * 2.4 * (1 + 0.08 * Math.sin(t * 40)), 0, TAU); g.fill();
+  }
+  g.save(); g.translate(cx, cy); g.rotate(c.roll * DEG);
+  // head
+  const hg = g.createLinearGradient(0, -112 * s, 0, 112 * s);
+  hg.addColorStop(0, "#ffffff"); hg.addColorStop(1, "#bcc6d2");
+  g.fillStyle = hg; g.beginPath(); g.ellipse(0, 0, 170 * s, 112 * s, 0, 0, TAU); g.fill();
+  // visor
+  rr(-124 * s, -52 * s, 248 * s, 112 * s, 54 * s); g.fillStyle = "#03050a"; g.fill();
+  g.strokeStyle = `rgba(${EVE_CYAN},${(0.2 + ptr.p * 0.5 * (focusChar === ch ? 1 : 0)).toFixed(3)})`; g.lineWidth = 1.5 * s + ptr.p * 2 * s; g.stroke();
+  g.save(); rr(-124 * s, -52 * s, 248 * s, 112 * s, 54 * s); g.clip();
+  // eyes
+  const blink = blinkFactor(ch, t), ex = 47 * s, gx = c.gx * 18 * s, gy = c.gy * 11 * s + 4 * s;
+  const a = clamp(glow * (0.92 + 0.08 * Math.sin(t * 1.6)));
+  for (const side of [-1, 1]) {
+    g.save(); g.translate(side * ex + gx, gy); g.rotate((side < 0 ? c.tiltL : c.tiltR) * DEG);
+    const ew = 52 * c.size * s, eh = Math.max(3 * s, 35 * c.open * blink * (1 - c.squint * 0.45) * c.size * s);
+    g.shadowColor = `rgba(${EVE_CYAN},.9)`; g.shadowBlur = 22 * s * glow;
+    if (ch.overlay === "dizzy") {
+      g.strokeStyle = `rgba(${EVE_CYAN},${a})`; g.lineWidth = 4 * s; g.lineCap = "round"; g.beginPath();
+      for (let k = 0; k <= 40; k++) { const th = k * 0.42 + t * 9 * side, r = k * 0.55 * s; const X = Math.cos(th) * r, Y = Math.sin(th) * r; k ? g.lineTo(X, Y) : g.moveTo(X, Y); }
+      g.stroke();
+    } else if (c.smile > 0.55) {
+      const r = ew * 0.46; g.strokeStyle = `rgba(${EVE_CYAN},${a})`; g.lineWidth = 7 * s; g.lineCap = "round";
+      g.beginPath(); g.moveTo(-r, 7 * s); g.quadraticCurveTo(0, -r * (0.65 + c.smile * 0.45), r, 7 * s); g.stroke();
+    } else {
+      g.fillStyle = `rgba(${EVE_CYAN},${a})`; g.beginPath(); g.ellipse(0, 0, ew / 2, eh / 2, 0, 0, TAU); g.fill();
+      if (ch.overlay === "scan") { g.shadowBlur = 0; const sx = Math.sin(t * 9) * ew * 0.36; g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(sx - 1.5 * s, -eh / 2, 3 * s, eh); }
+    }
+    g.shadowBlur = 0;
+    if (ch.charge > 0.05 && side > 0) {
+      const cr = 26 * s; g.strokeStyle = `rgba(255,70,70,${(0.4 + 0.5 * ch.charge).toFixed(2)})`; g.lineWidth = 1.5 * s;
+      g.beginPath(); g.arc(0, 0, cr, 0, TAU); g.moveTo(-cr * 1.3, 0); g.lineTo(cr * 1.3, 0); g.moveTo(0, -cr * 1.3); g.lineTo(0, cr * 1.3); g.stroke();
+    }
+    g.restore();
+  }
+  // LED rows and glass shine
+  g.fillStyle = "rgba(3,5,10,.3)";
+  for (let y = -52 * s; y < 60 * s; y += 4 * s) g.fillRect(-124 * s, y, 248 * s, 1.2 * s);
+  const shine = g.createLinearGradient(-124 * s, -52 * s, 60 * s, 60 * s);
+  shine.addColorStop(0, "rgba(255,255,255,.13)"); shine.addColorStop(0.35, "rgba(255,255,255,0)");
+  g.fillStyle = shine; g.fillRect(-124 * s, -52 * s, 248 * s, 112 * s);
+  g.restore(); g.restore();
+}
+
+function drawWalle(ch, slot, t) {
+  const c = ch.cur, s = slot.s;
+  const jx = Math.sin(t * 58) * 3.2 * s * c.shake, jy = Math.cos(t * 47) * 2 * s * c.shake;
+  const baseX = slot.x + ch.ox, by = slot.y + 150 * s;
+  const neck = clamp(c.neck, 0, 1.2);
+  const cx = baseX + jx, cy = slot.y + (1 - neck) * 84 * s + jy;
+  // warm lamp glow
+  const aura = g.createRadialGradient(cx, cy, 30 * s, cx, cy, 320 * s);
+  aura.addColorStop(0, `rgba(240,170,70,${(0.08 * clamp(c.glow, 0, 1.3)).toFixed(3)})`); aura.addColorStop(1, "rgba(240,170,70,0)");
+  g.fillStyle = aura; g.fillRect(cx - 320 * s, cy - 320 * s, 640 * s, 640 * s);
+  // neck
+  g.strokeStyle = "#33373d"; g.lineWidth = 26 * s; g.lineCap = "round";
+  g.beginPath(); g.moveTo(baseX, by + 10 * s); g.lineTo(baseX + (cx - baseX) * 0.5 - 8 * s, (by + cy) / 2 + 26 * s); g.lineTo(cx, cy + 40 * s); g.stroke();
+  g.strokeStyle = "#555b63"; g.lineWidth = 6 * s; g.stroke();
+  // body box
+  const bw = 300 * s, bh = 420 * s;
+  const bodyG = g.createLinearGradient(0, by, 0, by + bh);
+  bodyG.addColorStop(0, "#cf962f"); bodyG.addColorStop(0.5, "#a06f22"); bodyG.addColorStop(1, "#5a3c13");
+  rr(baseX - bw / 2, by, bw, bh, 20 * s); g.fillStyle = bodyG; g.fill();
+  g.strokeStyle = "rgba(0,0,0,.4)"; g.lineWidth = 3 * s; g.stroke();
+  g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(baseX - bw / 2, by + 62 * s, bw, 5 * s);
+  // charge panel
+  rr(baseX - bw / 2 + 22 * s, by + 14 * s, 98 * s, 40 * s, 6 * s); g.fillStyle = "#17130c"; g.fill();
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = i < ch.bars ? "#ffd24a" : "rgba(255,210,74,.12)";
+    if (i < ch.bars) { g.shadowColor = "#ffd24a"; g.shadowBlur = 8 * s; }
+    g.fillRect(baseX - bw / 2 + 30 * s + i * 14 * s, by + 22 * s, 9 * s, 24 * s); g.shadowBlur = 0;
+  }
+  rr(baseX + bw / 2 - 74 * s, by + 18 * s, 50 * s, 32 * s, 6 * s); g.fillStyle = "rgba(0,0,0,.3)"; g.fill();
+  g.fillStyle = "#c0392b"; g.beginPath(); g.arc(baseX + bw / 2 - 49 * s, by + 34 * s, 9 * s, 0, TAU); g.fill();
+  // head: two lens pods
+  g.save(); g.translate(cx, cy); g.rotate(c.roll * DEG);
+  g.fillStyle = "#3a3f46"; rr(-26 * s, -14 * s, 52 * s, 34 * s, 8 * s); g.fill();
+  const blink = blinkFactor(ch, t), open = clamp(c.open * blink, 0, 1.3);
+  const dizzy = ch.overlay === "dizzy";
+  for (const side of [-1, 1]) {
+    g.save(); g.translate(side * 78 * s + c.gx * 8 * s, c.gy * 5 * s); g.rotate(side * (side < 0 ? c.tiltL : c.tiltR) * DEG); g.scale(c.size, c.size);
+    const pg = g.createLinearGradient(0, -54 * s, 0, 54 * s);
+    pg.addColorStop(0, "#d9a53f"); pg.addColorStop(1, "#7d5119");
+    rr(-70 * s, -54 * s, 140 * s, 108 * s, 46 * s); g.fillStyle = pg; g.fill();
+    g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 3 * s; g.stroke();
+    g.fillStyle = "rgba(0,0,0,.35)";
+    for (const [rx, ry] of [[-50, -34], [50, -34], [-50, 34], [50, 34]]) { g.beginPath(); g.arc(rx * s, ry * s, 3 * s, 0, TAU); g.fill(); }
+    g.fillStyle = "#24272c"; g.beginPath(); g.arc(0, 0, 46 * s, 0, TAU); g.fill();
+    g.save(); g.beginPath(); g.arc(0, 0, 40 * s, 0, TAU); g.clip();
+    const lens = g.createRadialGradient(0, 0, 4 * s, 0, 0, 40 * s);
+    lens.addColorStop(0, "#06080b"); lens.addColorStop(0.75, "#101a24"); lens.addColorStop(1, "#27445c");
+    g.fillStyle = lens; g.fillRect(-42 * s, -42 * s, 84 * s, 84 * s);
+    const pgx = dizzy ? Math.cos(t * 11 + side) * 12 : c.gx * 12, pgy = dizzy ? Math.sin(t * 11 + side) * 12 : c.gy * 9;
+    g.save(); g.translate(pgx * s, pgy * s);
+    g.strokeStyle = "rgba(160,172,184,.75)"; g.lineWidth = 2.2 * s;
+    g.beginPath(); g.arc(0, 0, 30 * s, 0, TAU); g.stroke();
+    g.save(); g.rotate(ch.focus * side);
+    g.setLineDash([5 * s, 6 * s]); g.beginPath(); g.arc(0, 0, 23 * s, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.restore();
+    const pr = (8 + 14 * clamp(c.dilate)) * s;
+    const pup = g.createRadialGradient(0, 0, 0, 0, 0, pr);
+    pup.addColorStop(0, "#000"); pup.addColorStop(0.8, "#02060a"); pup.addColorStop(1, "rgba(90,170,230,.55)");
+    g.fillStyle = pup; g.beginPath(); g.arc(0, 0, pr, 0, TAU); g.fill();
+    g.restore();
+    g.fillStyle = "rgba(255,255,255,.8)"; g.beginPath(); g.ellipse(-13 * s - pgx * 0.3 * s, -15 * s, 8 * s, 5 * s, -0.5, 0, TAU); g.fill();
+    g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.arc(12 * s, 14 * s, 3 * s, 0, TAU); g.fill();
+    // lids: top shutter closes with `open`, bottom rises with `squint`, a smile lifts the bottom lid
+    g.fillStyle = "#8a5d1e";
+    const topLid = (1 - clamp(open)) * 84 * s;
+    if (topLid > 0.5) g.fillRect(-42 * s, -42 * s, 84 * s, topLid);
+    const lowLid = clamp(c.squint * 0.45 + (c.smile > 0.55 ? 0.22 : 0)) * 84 * s;
+    if (lowLid > 0.5) { g.beginPath(); g.ellipse(0, 42 * s, 46 * s, lowLid, 0, 0, TAU); g.fill(); }
+    g.restore();
+    g.restore();
+  }
+  g.restore();
+}
+
+function drawEffects(t) {
+  for (const b of fx.bolts) {
+    const u = clamp((t - b.t0) / b.dur), x = b.x0 + (b.x1 - b.x0) * u, y = b.y0 + (b.y1 - b.y0) * u;
+    const u0 = Math.max(0, u - 0.35), xa = b.x0 + (b.x1 - b.x0) * u0, ya = b.y0 + (b.y1 - b.y0) * u0;
+    g.strokeStyle = `rgba(${EVE_CYAN},.9)`; g.lineWidth = 6 + 6 * b.power; g.lineCap = "round"; g.shadowColor = `rgb(${EVE_CYAN})`; g.shadowBlur = 24;
+    g.beginPath(); g.moveTo(xa, ya); g.lineTo(x, y); g.stroke();
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); g.shadowBlur = 0;
+  }
+  for (const r of fx.rings) { g.strokeStyle = `rgba(${EVE_CYAN},${(r.life / r.max * 0.8).toFixed(3)})`; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, r.r, 0, TAU); g.stroke(); }
+  for (const c of fx.cubes) {
+    g.save(); g.translate(c.x, c.y); g.rotate(c.rot);
+    const cg = g.createLinearGradient(0, -c.size / 2, 0, c.size / 2); cg.addColorStop(0, "#9aa3ad"); cg.addColorStop(1, "#4d555e");
+    rr(-c.size / 2, -c.size / 2, c.size, c.size, c.size * 0.14); g.fillStyle = cg; g.fill();
+    g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = "rgba(205,150,50,.75)"; g.fillRect(-c.size / 2, -c.size * 0.08, c.size, c.size * 0.16);
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(-c.size * 0.3, -c.size * 0.34, c.size * 0.22, c.size * 0.14); g.fillRect(c.size * 0.08, c.size * 0.2, c.size * 0.26, c.size * 0.1);
+    g.restore();
+  }
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const e of fx.emotes) {
+    g.globalAlpha = clamp(e.life / e.max * 1.6); g.fillStyle = e.color;
+    g.font = `700 ${Math.max(14, e.size)}px ui-monospace,Menlo,monospace`; g.fillText(e.text, e.x, e.y);
+  }
+  g.globalAlpha = 1;
+  for (const s of slots) if (s.ch.asleep) {
+    const k = (t * 0.45) % 1;
+    g.globalAlpha = 0.55 * (1 - k); g.fillStyle = s.ch.kind === "eve" ? `rgb(${EVE_CYAN})` : "#f0c060";
+    g.font = `700 ${(18 + 14 * k) * s.s + 8}px ui-monospace,Menlo,monospace`;
+    g.fillText("z", s.x + (90 + 40 * k) * s.s, s.y - (70 + 90 * k) * s.s);
+  }
+  g.globalAlpha = 1;
+  if (ptr.down || keys.space) {
+    const hot = ptr.p > 0.62;
+    g.strokeStyle = hot ? "rgba(255,122,47,.9)" : "rgba(255,255,255,.5)"; g.lineWidth = 1.5 + ptr.p * 3;
+    g.beginPath(); g.arc(ptr.x, ptr.y, 22 + ptr.p * 44, 0, TAU); g.stroke();
+    g.fillStyle = hot ? "rgba(255,122,47,.16)" : "rgba(255,255,255,.07)"; g.fill();
+  }
+  if (fx.flash > 0) { g.fillStyle = `rgba(190,235,255,${fx.flash.toFixed(3)})`; g.fillRect(0, 0, W, H); }
+}
+
+// ───────────────────────── loop ─────────────────────────
+let lastT = now();
+function frame() {
+  requestAnimationFrame(frame);
+  const t = now(), dt = Math.min(0.05, t - lastT); lastT = t;
+  if (document.hidden) return;
+  update(t, dt);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackground(t);
+  for (const s of slots) (s.ch.kind === "eve" ? drawEve : drawWalle)(s.ch, s, t);
+  drawEffects(t);
+}
+
+addEventListener("resize", layout);
+ptr.x = innerWidth / 2; ptr.y = innerHeight / 2;
+setMode(mode, false);
+focusChar = visible()[0];
+if (window.V8Dock) { const m = V8Dock.getOutput(); Sound.on = m !== "pad"; Pad.on = m !== "spk"; }
+if (qs.get("awake") === "1") wakeAll(visible()[0], true);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

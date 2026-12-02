@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>Companion · Ролі & Нова</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#070b14;--ink:#e8eef8;--dim:#8792a8;--line:#1c2436;--eve:#6ef2c4;--walle:#e08a3c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+main{max-width:1080px;margin:0 auto;padding:14px 14px 32px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:14px;letter-spacing:.12em;margin:0;font-weight:700}
+h1 span{color:var(--dim);font-weight:500;letter-spacing:.04em}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:#121a2b;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button:hover{background:#18223a}
+button.on{border-color:var(--eve);color:#bfeaff;background:#0f2234}
+button.primary{background:linear-gradient(180deg,#2a8fd0,#1b6aa3);border-color:#3aa7ea;font-weight:650;padding:11px 20px;font-size:15px}
+#stageWrap{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:none;background:#05070d}
+canvas{display:block;width:100%;aspect-ratio:1000/560;touch-action:none;cursor:crosshair}
+.cap{position:absolute;top:4.5%;transform:translate(-50%,6px);padding:5px 12px;border-radius:12px;font-weight:650;font-size:clamp(12px,1.7vw,17px);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;white-space:nowrap}
+.cap.walle{left:30%;background:rgba(224,138,60,.15);color:#ffc28a;border:1px solid rgba(224,138,60,.4)}
+.cap.eve{left:70%;background:rgba(110,242,196,.12);color:#b8ffe6;border:1px solid rgba(110,242,196,.4)}
+.cap.on{opacity:1;transform:translate(-50%,0)}
+#toast{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);background:rgba(10,14,24,.88);border:1px solid var(--line);padding:7px 14px;border-radius:12px;color:#cfd8ea;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px;white-space:nowrap}
+#toast.on{opacity:1}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,5,10,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#overlay .card{text-align:center;max-width:420px;padding:18px}
+#overlay h2{margin:4px 0 6px;font-size:22px;letter-spacing:.06em}
+#overlay p{color:#aab4c8;margin:6px 0 14px}
+#overlay .small{font-size:12px;color:var(--dim);margin-top:12px}
+.dots{font-size:26px;letter-spacing:10px;color:var(--eve);text-shadow:0 0 14px var(--eve)}
+.lidrow{display:flex;align-items:center;gap:12px;background:#0b111e;border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.lidrow span{color:var(--dim);white-space:nowrap}
+.lidrow b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;accent-color:var(--eve);min-width:80px}
+.vol{display:flex;align-items:center;gap:6px;color:var(--dim)}
+.vol input{width:90px;flex:none}
+.hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 18px;color:var(--dim);font-size:12.5px;margin:2px 2px 0}
+.hints b{color:#cdd6e6;font-weight:600}
+kbd{font:11px ui-monospace,Menlo,monospace;background:#141c2e;border:1px solid #26314a;border-bottom-width:2px;border-radius:5px;padding:0 5px;color:#d5deee}
+details{background:#0b111e;border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+summary{cursor:pointer;color:#cdd6e6}
+#board{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+#board h3{margin:0 0 6px;font-size:12px;letter-spacing:.1em}
+#board .col{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+#board .col h3{width:100%}
+#board .eve h3{color:var(--eve)} #board .walle h3{color:var(--walle)} #board .both h3{color:#e9d27a}
+@media (max-width:640px){#board{grid-template-columns:1fr}.hints{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>COMPANION <span>· Ролі & Нова · web</span></h1>
+    <div class="row">
+      <label class="vol" title="Гучність">🔈<input id="vol" type="range" min="0" max="100" value="75"></label>
+      <button id="tp" title="Пропустити звук через АЧХ трекпада (пік ~880 Гц)">Тембр трекпада</button>
+      <button id="motion" hidden>📱 Сенсори</button>
+    </div>
+  </header>
+
+  <div id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="capW" class="cap walle"></div>
+    <div id="capE" class="cap eve"></div>
+    <div id="toast"></div>
+    <div id="overlay"><div class="card">
+      <div class="dots">◉ &nbsp; ▬▬</div>
+      <h2>Ролі & Нова</h2>
+      <p>Двоє маленьких живих роботів. Усі звуки синтезуються наживо за рецептами, зробленими для трекпада MacBook. Семплів немає.</p>
+      <button id="start" class="primary">Відкрити кришку ▲</button>
+      <p class="small">Краще з навушниками або колонками.</p>
+    </div></div>
+  </div>
+
+  <div class="lidrow"><span>💻 Кришка</span><input id="lid" type="range" min="0" max="135" value="0"><b id="lidVal">0°</b></div>
+
+  <section class="hints">
+    <div><b>👆 Тап</b> по роботу: «Hm?» / «Eh?». <b>Подвійний</b>: знайомство</div>
+    <div><b>✋ Погладь</b> (веди з натиснутою кнопкою): Нова муркоче, Ролі радіє</div>
+    <div><b>🤭 Лоскіт</b> (швидко туди-сюди): сміх</div>
+    <div><b>⏱ Довге натискання</b> / Force Click у Safari: Ролі пресує сміття, Нова сканує</div>
+    <div><b>🤝 Протягни</b> від Ролі до Нови або зведи два пальці: тримаються за руки</div>
+    <div><kbd>Пробіл</kbd> стук: 1 → «!», 2 → «Woooaah», 3+ → відлуння ритму</div>
+    <div><kbd>R</kbd> / <kbd>N</kbd> поклик · <kbd>C</kbd> зарядка · <kbd>S</kbd> трясіння · <kbd>H</kbd> руки · <kbd>L</kbd> кришка</div>
+    <div><b>💻 Кришка</b>: світанок, визирання (8–30°), сон, скрип петлі й фіксатори</div>
+    <div><b>📱 Телефон</b>: «Сенсори» вмикають нахил (гусениці), трясіння і стук</div>
+    <div><b>🔋 Зарядка</b> (Chrome): Ролі грає фанфару повного заряду</div>
+  </section>
+
+  <details><summary>Пульт: усі стани</summary><div id="board"></div></details>
+</main>
+
+<script>
+'use strict';
+// ───────────────────────── basics ─────────────────────────
+const $ = s => document.querySelector(s);
+const cv = $('#stage'), g = cv.getContext('2d');
+const W = 1000, H = 560;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const nowMs = () => performance.now();
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || 1000;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * H / W * dpr);
+}
+addEventListener('resize', resize); resize();
+
+// ───────────────────────── audio engine ─────────────────────────
+// Two original characters (Rolly, Nova) voiced with the trackpad design vocabulary: pure (flute sine), buzz (two formants retriggered at f0),
+// grit (inharmonic gear pair f·1.37 / f·1.49), noise (fricatives), click (fast pitch dive).
+let AC = null, master, direct, colored, noiseBuf;
+const voices = {};
+let curNodes = null, curTimers = null;
+function initAudio() {
+  if (AC) { if (AC.state !== 'running') AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.knee.value = 8;
+  master = AC.createGain(); master.gain.value = $('#vol').value / 100;
+  direct = AC.createGain(); colored = AC.createGain(); colored.gain.value = 0;
+  const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+  const pk = AC.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 880; pk.gain.value = 9; pk.Q.value = .9;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600;
+  master.connect(direct).connect(comp);
+  master.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(colored); colored.connect(comp);
+  comp.connect(AC.destination);
+  for (const k of ['eve', 'walle', 'fx']) {
+    const out = AC.createGain(), an = AC.createAnalyser(); an.fftSize = 512;
+    out.connect(an); out.connect(master);
+    voices[k] = { out, an, buf: new Float32Array(512) };
+  }
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  initBattery();
+}
+const reg = n => { if (curNodes) curNodes.push(n); return n; };
+function osc(type, t, dur) { const o = reg(AC.createOscillator()); o.type = type; o.start(t); o.stop(t + dur + .06); return o; }
+function ramp(p, v, at, exp) { exp && v > 0 ? p.exponentialRampToValueAtTime(v, at) : p.linearRampToValueAtTime(v, at); }
+// spec: number | [from, to] | [[dt, v], …]
+function automate(p, t, dur, spec, exp) {
+  if (typeof spec === 'number') { p.setValueAtTime(spec, t); return; }
+  if (!Array.isArray(spec[0])) { p.setValueAtTime(spec[0], t); ramp(p, spec[1], t + dur, exp); return; }
+  p.setValueAtTime(spec[0][1], t + spec[0][0]);
+  for (let i = 1; i < spec.length; i++) ramp(p, spec[i][1], t + spec[i][0], exp);
+}
+const centerOf = s => typeof s === 'number' ? s : Array.isArray(s[0]) ? s[s.length - 1][1] : s[1];
+function envelope(p, t, dur, lvl, att = .006, rel = .03) {
+  if (typeof lvl === 'number') {
+    p.setValueAtTime(0, t); p.linearRampToValueAtTime(lvl, t + att);
+    p.setValueAtTime(lvl, Math.max(t + att, t + dur - rel)); p.linearRampToValueAtTime(0, t + dur);
+  } else if (!Array.isArray(lvl[0])) {
+    p.setValueAtTime(0, t); p.linearRampToValueAtTime(lvl[0], t + att);
+    p.linearRampToValueAtTime(lvl[1], Math.max(t + att, t + dur - rel)); p.linearRampToValueAtTime(0, t + dur);
+  } else automate(p, t, dur, lvl, false);
+}
+function vibrato(param, t, dur, [rate, semis, onset = 0], fc) {
+  const l = osc('sine', t, dur); l.frequency.value = rate;
+  const lg = AC.createGain(), depth = fc * (Math.pow(2, semis / 12) - 1);
+  lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + onset); lg.gain.linearRampToValueAtTime(depth, t + onset + .12);
+  l.connect(lg).connect(param);
+}
+function pure(v, t, o) {
+  const dur = o.dur, a = osc(o.type || 'sine', t, dur);
+  automate(a.frequency, t, dur, o.f, true);
+  if (o.vib) vibrato(a.frequency, t, dur, o.vib, centerOf(o.f));
+  let node = a;
+  if (o.am) {
+    const [r, d, r2] = o.am, l = osc('sine', t, dur);
+    automate(l.frequency, t, dur, r2 ? [r, r2] : r, false);
+    const lg = AC.createGain(); lg.gain.value = d / 2;
+    const am = AC.createGain(); am.gain.value = 1 - d / 2;
+    l.connect(lg).connect(am.gain); node.connect(am); node = am;
+  }
+  const gn = AC.createGain(); envelope(gn.gain, t, dur, o.lvl ?? .8, o.att, o.rel);
+  node.connect(gn).connect(voices[v].out);
+  return t + dur;
+}
+function buzz(v, t, o) {
+  const dur = o.dur, a2 = o.a2 ?? .75;
+  const f1 = osc('sine', t, dur), f2 = osc('sine', t, dur);
+  automate(f1.frequency, t, dur, o.F1, true); automate(f2.frequency, t, dur, o.F2, true);
+  const ga = AC.createGain(); ga.gain.value = 1 / (1 + a2);
+  const gb = AC.createGain(); gb.gain.value = a2 / (1 + a2);
+  const pulse = AC.createGain(); pulse.gain.value = .5;
+  const saw = osc('sawtooth', t, dur); automate(saw.frequency, t, dur, o.f0, true);
+  if (o.vib) vibrato(saw.frequency, t, dur, o.vib, centerOf(o.f0));
+  const sg = AC.createGain(); sg.gain.value = -.5; saw.connect(sg).connect(pulse.gain);   // one strike per pitch period
+  f1.connect(ga).connect(pulse); f2.connect(gb).connect(pulse);
+  const gn = AC.createGain(); envelope(gn.gain, t, dur, o.lvl ?? .8, o.att ?? .01, o.rel ?? .03);
+  pulse.connect(gn).connect(voices[v].out);
+  return t + dur;
+}
+function noise(v, t, o) {
+  const s = reg(AC.createBufferSource()); s.buffer = noiseBuf;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass';
+  const c = Math.sqrt(o.lo * o.hi); bp.frequency.value = c; bp.Q.value = Math.max(.5, c / (o.hi - o.lo));
+  const gn = AC.createGain(); envelope(gn.gain, t, o.dur, (o.lvl ?? .4) * 2.2, .002, Math.min(.02, o.dur / 2));
+  s.connect(bp).connect(gn).connect(voices[v].out);
+  s.start(t, Math.random() * .8); s.stop(t + o.dur + .03);
+  return t + o.dur;
+}
+function click(v, t, o = {}) {
+  const d = o.dur ?? .014, k = osc('triangle', t, d + .02);
+  k.frequency.setValueAtTime(o.f0 ?? 900, t); k.frequency.exponentialRampToValueAtTime(o.f1 ?? 150, t + d);
+  const gn = AC.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(o.lvl ?? .8, t + .001);
+  gn.gain.exponentialRampToValueAtTime(.001, t + d + .01);
+  k.connect(gn).connect(voices[v].out);
+  return t + d;
+}
+function grit(v, t, o) {
+  const d = (o.ms ?? 22) / 1000;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp ?? 1600;
+  const gn = AC.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(o.lvl ?? .8, t + .002);
+  gn.gain.exponentialRampToValueAtTime(.001, t + d);
+  for (const [f, a] of [[o.f, 1], [o.f * (o.ratio ?? 1.37), .7]]) {
+    const k = osc(o.type || 'sawtooth', t, d); k.frequency.value = f;
+    const ga = AC.createGain(); ga.gain.value = a * .5; k.connect(ga).connect(lp);
+  }
+  lp.connect(gn).connect(voices[v].out);
+  return t + d;
+}
+function crunch(v, t, f0, f1, dur, o = {}) {
+  const step = o.step ?? .016;
+  for (let tt = t; tt < t + dur - 1e-6; tt += step) {
+    const u = (tt - t) / dur;
+    grit(v, tt, { ...o, f: f0 * Math.pow(f1 / f0, u) * (1 + (Math.random() - .5) * (o.jit ?? .12)), ms: step * 1100 });
+  }
+  return t + dur;
+}
+
+// ───────────────────────── characters (visual state) ─────────────────────────
+const C = {
+  eve: { cur: { open: 0, glow: 0, smile: 0, squint: 0, size: 1, tilt: 0, brow: 0, lift: 0, float: 0 },
+         gaze: { x: 0, y: 0 }, wander: { x: 0, y: 0 }, level: 0, overlay: 'none', plant: false, blink: 0, look: null, spark: -9e9 },
+  walle: { cur: { irisL: .3, irisR: .3, tiltL: 0, tiltR: 0, brow: 0, squint: 0, height: 0, blush: 0, shake: 0, dx: 0, charge: .35, raise: 0 },
+           gaze: { x: 0, y: 0 }, wander: { x: 0, y: 0 }, level: 0, treadV: 0, tread: 0, sun: false, cube: -9e9, low: false, look: null, peek: false, blink: 0 },
+};
+C.eve.tgt = { ...C.eve.cur }; C.walle.tgt = { ...C.walle.cur };
+function applyCue(who, p) {
+  const s = C[who];
+  for (const k in p) {
+    if (k === 'blink') s.blink = nowMs();
+    else if (k === 'look') s.look = { x: p.look, until: nowMs() + 1600 };
+    else if (k === 'spark') s.spark = nowMs();
+    else if (k === 'cube') s.cube = nowMs();
+    else if (k in s.tgt) s.tgt[k] = p[k];
+    else s[k] = p[k];
+  }
+}
+function cue(who, at, props) {
+  const id = setTimeout(() => applyCue(who, props), Math.max(0, (at - AC.currentTime) * 1000));
+  if (curTimers) curTimers.push(id);
+}
+
+// ───────────────────────── NOVA recipes (internal key 'eve'; band 500–2200 Hz, G-major pentatonic) ─────────────────────────
+function eveBoot(t) {
+  cue('eve', t, { open: .12, glow: .4, float: 1, plant: false });
+  let e = pure('eve', t, { f: [587, 1760], dur: .32, lvl: .75 });
+  cue('eve', t + .2, { open: 1, glow: 1 });
+  e = pure('eve', e, { f: 1760, dur: .07, lvl: .8, att: .003 });
+  return pure('eve', e + .015, { f: 1175, dur: .18, lvl: [.8, .05], vib: [6, .15], att: .003 });
+}
+function eveScan(t) {
+  cue('eve', t, { open: .3, overlay: 'scan' });
+  const P = 1.4, n = 2, keys = [[0, 988]];
+  for (let i = 0; i < n; i++) { const b = i * P; keys.push([b + .35, 1175], [b + 1.05, 784], [b + 1.4, 988]); }
+  pure('eve', t, { f: keys, dur: n * P, lvl: .5, am: [4, .4] });
+  for (let i = 0; i < n; i++) for (const o of [.35, 1.05]) pure('eve', t + i * P + o, { f: 1976, dur: .01, lvl: .45, att: .001, rel: .005 });
+  cue('eve', t + n * P, { open: 1, overlay: 'none' });
+  return t + n * P;
+}
+function eveCurious(t) {
+  cue('eve', t, { tilt: 12, blink: 1 });
+  const e = pure('eve', t, { f: [[0, 880], [.09, 880], [.25, 1319], [.30, 1397]], dur: .30, lvl: .75 });
+  cue('eve', e + .45, { tilt: 0 });
+  return e;
+}
+function eveSurprise(t) {
+  cue('eve', t, { size: 1.32, glow: 1, open: 1 });
+  let e = pure('eve', t, { f: [659, 1976], dur: .06, lvl: 1, rel: .003 });
+  e = pure('eve', e, { f: 1976, dur: .13, lvl: [1, .04], att: .002 });
+  cue('eve', e + .25, { size: 1 });
+  return e;
+}
+function eveGiggle(t, n = 6) {
+  cue('eve', t, { smile: 1 });
+  const starts = [1760, 1661, 1480, 1319, 1175, 988];
+  let e = t;
+  for (let i = 0; i < n; i++) {
+    const f = starts[i % starts.length];
+    pure('eve', e, { f: [f, f * .75], dur: .055, lvl: .8, vib: [9, .5], att: .003, rel: .01 });
+    cue('eve', e, { lift: 5 }); cue('eve', e + .045, { lift: 0 });
+    e += .095;
+  }
+  cue('eve', e + .5, { smile: 0 });
+  return e;
+}
+function evePurr(t, dur = 1.7) {
+  cue('eve', t, { smile: .75, open: .55 });
+  pure('eve', t, { f: 784, dur, lvl: [[0, 0], [.15, .45], [dur - .5, .4], [dur, 0]], am: [25, .8], vib: [3, .3] });
+  pure('eve', t, { f: 1175, dur, lvl: [[0, 0], [.15, .16], [dur - .5, .14], [dur, 0]], am: [25, .8] });
+  navigator.vibrate?.([30, 12, 30, 12, 30, 12, 30]);
+  cue('eve', t + dur + .3, { smile: 0, open: 1 });
+  return t + dur;
+}
+function eveCallWalle(t) {
+  cue('eve', t, { smile: .9, look: -1 });
+  const e = buzz('eve', t, { dur: .64,
+    f0: [[0, 290], [.15, 300], [.22, 330], [.42, 350], [.64, 300]],
+    F1: [[0, 620], [.15, 620], [.17, 520], [.22, 560], [.64, 560]],
+    F2: [[0, 950], [.15, 950], [.17, 1100], [.2, 1100], [.25, 2050], [.64, 2050]],
+    lvl: [[0, 0], [.01, .8], [.15, .8], [.18, .6], [.22, .85], [.5, .8], [.64, 0]], vib: [5.5, .25, .4] });
+  cue('eve', e + .5, { smile: 0 });
+  return e;
+}
+function eveEeva(t) {
+  cue('eve', t, { blink: 1, smile: .2 });
+  let e = buzz('eve', t, { dur: .38, f0: [320, 340], F1: 520, F2: 950, lvl: .8 });
+  noise('eve', e - .01, { dur: .035, lo: 1600, hi: 2200, lvl: .35 });
+  cue('eve', e, { size: 1.1 });
+  e = buzz('eve', e + .03, { dur: .48, f0: [300, 240], F1: 880, F2: 1250, lvl: [.85, .05], vib: [5.5, .3, .25] });
+  cue('eve', e + .3, { size: 1, smile: 0 });
+  return e;
+}
+function eveAlert(t) {
+  cue('eve', t, { squint: .45, brow: 1, overlay: 'cross' });
+  let e = t;
+  for (let i = 0; i < 3; i++) {
+    pure('eve', e, { f: 1319, dur: .11, lvl: .85, att: .004, rel: .01 });
+    pure('eve', e + .11, { f: 988, dur: .11, lvl: .85, att: .004, rel: .01 });
+    e += .22;
+  }
+  e = buzz('eve', e + .06, { dur: .62,
+    f0: [[0, 280], [.4, 285], [.62, 345]],
+    F1: [[0, 560], [.12, 520], [.3, 600], [.62, 560]],
+    F2: [[0, 1900], [.12, 1500], [.3, 1800], [.62, 2000]],
+    lvl: [[0, 0], [.02, .8], [.18, .4], [.22, .8], [.38, .4], [.42, .85], [.6, .8], [.62, 0]] });
+  cue('eve', e + .35, { squint: 0, brow: 0, overlay: 'none' });
+  return e;
+}
+function eveDormant(t) {
+  cue('eve', t, { open: .3, glow: .5, smile: 0 });
+  let e = pure('eve', t, { f: [1175, 523], dur: .7, lvl: [.8, .2] });
+  cue('eve', e, { open: 0, glow: 0, float: 0, plant: true });
+  for (let k = 0; k < 2; k++) pure('eve', e + .3 + k * .21, { f: 523, dur: .04, lvl: .22, att: .003, rel: .01 });
+  return e + .6;
+}
+function eveCannon(t) {
+  cue('eve', t, { overlay: 'cross', squint: .6, glow: 1, brow: .6 });
+  let e = pure('eve', t, { f: [523, 1976], dur: .9, lvl: [.45, 1], am: [6, .7, 30] });
+  e = pure('eve', e, { f: [1976, 587], dur: .09, lvl: 1, att: .002, rel: .01 });
+  noise('eve', e - .09, { dur: .08, lo: 1500, hi: 4000, lvl: .6 });
+  cue('eve', e + .1, { overlay: 'none', squint: 0, brow: 0 });
+  return eveGiggle(e + .3, 2);
+}
+function eveFly(t, k = .5) {
+  cue('eve', t, { lift: 10 });
+  const e = pure('eve', t, { f: [700 + 500 * k, 900 + 900 * k], dur: .5, lvl: [[0, 0], [.08, .5], [.5, 0]], vib: [5, .2] });
+  noise('eve', t, { dur: .45, lo: 1600, hi: 2200, lvl: .12 });
+  cue('eve', e, { lift: 0 });
+  return e;
+}
+
+// ───────────────────────── ROLLY recipes (internal key 'walle'; gears 90–470 Hz, voice formants ≤ 2200) ─────────────────────────
+function whirrClick(t, f0, f1, side = 'both') {
+  const v = f1 > f0 ? 1 : .45;
+  cue('walle', t, side === 'L' ? { irisL: v } : side === 'R' ? { irisR: v } : { irisL: v, irisR: v });
+  const e = crunch('walle', t, f0, f1, .16, { ratio: 1.49, step: .012, lvl: .5, type: 'square', lp: 2200, jit: .03 });
+  click('walle', e, { lvl: .9 });
+  return e + .016;
+}
+function walleBoot(t) {
+  cue('walle', t, { height: .25, irisL: .15, irisR: .15, raise: 0 });
+  let e = crunch('walle', t, 120, 300, .45, { ratio: 1.37, step: .016, lvl: .9 });
+  cue('walle', t + .15, { height: 1 });
+  e = whirrClick(e + .12, 240, 420, 'L');
+  return whirrClick(e + .05, 240, 420, 'R');
+}
+function walleFocus(t) { return Math.random() < .5 ? whirrClick(t, 260, 390) : whirrClick(t, 390, 260); }
+function walleWhoa(t) {
+  let e = crunch('walle', t, 260, 400, .08, { ratio: 1.49, step: .012, lvl: .5, type: 'square' });
+  cue('walle', t, { height: 1.12, irisL: 1, irisR: 1, raise: 1 });
+  e = buzz('walle', e, { dur: .75, f0: [170, 115], F1: [[0, 450], [.3, 780], [.75, 760]], F2: [[0, 900], [.3, 1150], [.75, 1100]],
+    lvl: [[0, 0], [.03, .9], [.5, .85], [.75, 0]], a2: .6, vib: [7, .35, .1] });
+  cue('walle', e + .3, { height: 1, raise: 0, irisL: .7, irisR: .7 });
+  return e;
+}
+function walleEh(t) {
+  cue('walle', t, { tiltL: -15, tiltR: 10 });
+  let e = whirrClick(t, 300, 360, 'L');
+  e = buzz('walle', e + .03, { dur: .26, f0: [[0, 135], [.15, 135], [.26, 200]], F1: 600, F2: 1700, lvl: [[0, 0], [.02, .85], [.22, .8], [.26, 0]] });
+  cue('walle', e + .6, { tiltL: 0, tiltR: 0 });
+  return e;
+}
+function walleTreads(t, dir = Math.random() < .5 ? -1 : 1, speed = .4) {
+  const rate = 8 + 10 * speed, n = Math.round(.9 * rate);
+  cue('walle', t, { treadV: dir * (.5 + speed), look: dir, dx: clamp(C.walle.tgt.dx + dir * 32, -70, 70) });
+  for (let i = 0; i < n; i++) {
+    const f = (i % 2 ? 185 : 140) * (1 + (Math.random() - .5) * .12);
+    grit('walle', t + i / rate, { f, ratio: 1.37, ms: 22, lvl: .85 });
+    if (i % 8 === 7) pure('walle', t + i / rate + .01, { f: 466, dur: .015, lvl: .5, att: .001, rel: .005 });
+  }
+  cue('walle', t + n / rate, { treadV: 0 });
+  return t + n / rate;
+}
+function walleCompact(t) {
+  cue('walle', t, { squint: 1, brow: 1, shake: 1 });
+  let e = crunch('walle', t, 300, 90, .6, { ratio: 1.37, step: .016, lvl: .95 });
+  for (let k = 0; k < .6; k += .08) click('walle', t + k, { f0: 700, f1: 150, lvl: .5 });
+  click('walle', e, { f0: 400, f1: 90, dur: .06, lvl: 1 });
+  navigator.vibrate?.([60, 30, 120]);
+  cue('walle', e, { squint: 0, brow: 0, shake: 0, cube: 1 });
+  return walleTada(e + .3);
+}
+function walleTada(t) {
+  cue('walle', t, { height: 1.1, irisL: 1, irisR: 1 });
+  noise('walle', t, { dur: .01, lo: 1800, hi: 2200, lvl: .5 });
+  let e = buzz('walle', t + .008, { dur: .12, f0: 150, F1: 800, F2: 1250, lvl: [[0, 0], [.01, .85], [.1, .8], [.12, 0]] });
+  e = buzz('walle', e + .05, { dur: .32, f0: [150, 180], F1: 800, F2: 1250, lvl: [[0, 0], [.02, .9], [.25, .85], [.32, 0]], vib: [6, .4, .08] });
+  pure('walle', e, { f: 988, dur: .07, lvl: .6, att: .002 });
+  cue('walle', e + .5, { height: 1, irisL: .7, irisR: .7 });
+  return e + .07;
+}
+function walleShy(t) {
+  cue('walle', t, { height: .55, irisL: .45, irisR: .45, blush: 1, look: .6 });
+  const e = buzz('walle', t, { dur: 1.0,
+    f0: [[0, 131], [.3, 131], [.35, 156], [.65, 156], [.7, 175], [1, 170]], F1: 415, F2: 1000,
+    lvl: [[0, 0], [.04, .7], [.3, .65], [.33, .4], [.36, .7], [.65, .4], [.7, .75], [1, 0]], a2: .5, vib: [6.3, .3] });
+  click('walle', e + .05, { f0: 932, f1: 900, dur: .006, lvl: .5 }); click('walle', e + .15, { f0: 932, f1: 900, dur: .006, lvl: .5 });
+  cue('walle', e + .9, { height: 1, blush: 0, irisL: .7, irisR: .7 });
+  return e + .16;
+}
+function walleScared(t) {
+  cue('walle', t, { height: 0, irisL: .2, irisR: .2, shake: .6 });
+  let e = crunch('walle', t, 450, 120, .3, { ratio: 1.49, step: .012, lvl: .9 });
+  for (let k = 0; k < 3; k++) click('walle', e + .07 * k, { f0: 600, f1: 120, dur: .03, lvl: 1 });
+  e += .21; cue('walle', e, { shake: 0 });
+  e += 1.5;
+  cue('walle', e, { height: .38, irisL: .85, peek: true });
+  e = crunch('walle', e, 200, 260, .06, { ratio: 1.49, step: .012, lvl: .5, type: 'square' });
+  cue('walle', e + .8, { height: 1, peek: false, irisR: .7, irisL: .7 });
+  return e;
+}
+function walleChime(t) {
+  cue('walle', t, { height: 1.1, irisL: 1, irisR: 1, sun: true, low: false });
+  for (let i = 0; i < 8; i++) {
+    pure('walle', t + i * .12, { f: 392 * Math.pow(2, i / 8), dur: .02, lvl: .7, att: .002, rel: .008 });
+    cue('walle', t + i * .12, { charge: (i + 1) / 8 });
+  }
+  const e = t + 8 * .12 + .1;
+  pure('walle', e, { f: 392, dur: 1.65, lvl: [[0, 0], [.02, .35], [1.65, 0]], type: 'triangle' });
+  pure('walle', e, { f: 784, dur: 1.65, lvl: [[0, 0], [.01, .9], [.25, .8], [1.65, 0]], vib: [5, .08, .3] });
+  pure('walle', e + .03, { f: 988, dur: .3, lvl: [[0, 0], [.01, .7], [.3, 0]] });
+  pure('walle', e + .06, { f: 1175, dur: 1.6, lvl: [[0, 0], [.01, .75], [.22, .65], [1.6, 0]], vib: [5, .08, .3] });
+  cue('walle', e + 2.2, { sun: false, height: 1 });
+  return e + 1.7;
+}
+function walleLowBatt(t) {
+  cue('walle', t, { height: .6, low: true, irisL: .4, irisR: .4 });
+  const e = buzz('walle', t, { dur: 1.5, f0: [140, 90], F1: 500, F2: 850, lvl: [.8, .05], vib: [4, .6] });
+  cue('walle', e + .4, { height: .85 });
+  return e;
+}
+function walleCallEve(t) {
+  cue('walle', t, { height: 1.05, look: 1 });
+  let e = buzz('walle', t, { dur: .42, f0: [150, 165], F1: 520, F2: 950, lvl: [[0, 0], [.03, .8], [.4, .75], [.42, 0]], vib: [6.5, .5, .1] });
+  noise('walle', e, { dur: .03, lo: 1500, hi: 2200, lvl: .3 });
+  e = buzz('walle', e + .03, { dur: .5, f0: [[0, 155], [.3, 145], [.5, 190]], F1: 820, F2: 1200, lvl: [[0, 0], [.03, .85], [.45, .8], [.5, 0]], vib: [6.5, .5, .1] });
+  cue('walle', e + .4, { height: 1 });
+  return e;
+}
+function walleGiggle(t) {
+  cue('walle', t, { irisL: 1, irisR: 1, shake: .5 });
+  let e = t, f = 170;
+  for (let i = 0; i < 4; i++) { buzz('walle', e, { dur: .09, f0: [f, f * .88], F1: 650, F2: 1500, lvl: [[0, 0], [.01, .8], [.09, 0]] }); e += .14; f *= .92; }
+  cue('walle', e, { shake: 0 }); cue('walle', e + .4, { irisL: .7, irisR: .7 });
+  return e;
+}
+function walleHappy(t) {
+  let e = whirrClick(t, 300, 420);
+  for (let i = 0; i < 4; i++) grit('walle', e + .05 + i * .11, { f: i % 2 ? 185 : 150, ratio: 1.37, ms: 20, lvl: .6 });
+  cue('walle', e, { treadV: .6 }); cue('walle', e + .45, { treadV: -.6 }); cue('walle', e + .6, { treadV: 0 });
+  e = buzz('walle', e + .55, { dur: .32, f0: [[0, 140], [.12, 140], [.32, 175]], F1: 450, F2: 1000, lvl: [[0, 0], [.02, .7], [.1, .4], [.14, .75], [.32, 0]] });
+  return e;
+}
+function walleHum(t) {
+  return buzz('walle', t, { dur: 1.5, f0: [[0, 131], [.3, 147], [.6, 165], [.9, 147], [1.2, 131], [1.5, 131]], F1: 415, F2: 950,
+    lvl: [[0, 0], [.06, .55], [1.3, .5], [1.5, 0]], a2: .55, vib: [6, .3, .2] });
+}
+function walleSleep(t) {
+  cue('walle', t, { irisL: .3, irisR: .3 });
+  const e = crunch('walle', t, 300, 120, .5, { ratio: 1.37, step: .016, lvl: .8 });
+  cue('walle', t + .1, { height: 0, irisL: .1, irisR: .1 });
+  return e;
+}
+
+// ───────────────────────── duets (both voices, one floor) ─────────────────────────
+function duet(t) {
+  noise('eve', t, { dur: .07, lo: 1500, hi: 4500, lvl: .7 });
+  pure('eve', t, { f: [1976, 988], dur: .12, lvl: .7 });
+  cue('eve', t, { smile: 1, glow: 1, look: -1, spark: 1 });
+  cue('walle', t, { blush: 1, height: .85, look: 1, irisL: .9, irisR: .9 });
+  const e = t + .15;
+  pure('eve', e, { f: 1319, dur: 1.3, lvl: [[0, 0], [.05, .55], [1, .5], [1.3, 0]], vib: [5.5, .25, .3] });
+  pure('walle', e, { f: 659, dur: 1.3, lvl: [[0, 0], [.08, .5], [1, .45], [1.3, 0]], vib: [5, .2, .4], type: 'triangle' });
+  pure('eve', e + .65, { f: 1760, dur: .65, lvl: [[0, 0], [.05, .35], [.65, 0]] });
+  const g2 = eveGiggle(e + 1.45, 3);
+  cue('walle', g2 + .4, { blush: 0, height: 1, irisL: .7, irisR: .7 });
+  return g2;
+}
+function echoRecipe(ks) {
+  return t => {
+    const offs = ks.map(k => (k - ks[0]) / 1000), span = offs[offs.length - 1];
+    offs.forEach(o => {
+      click('walle', t + o, { f0: 600, f1: 120, dur: .03, lvl: 1 });
+      grit('walle', t + o, { f: 150, ms: 30, lvl: .6 });
+      cue('walle', t + o, { shake: 1 }); cue('walle', t + o + .08, { shake: 0 });
+    });
+    const t2 = t + span + .45, notes = [988, 1175, 1319, 1760, 1976, 1319, 1175, 988];
+    offs.forEach((o, i) => {
+      pure('eve', t2 + o, { f: notes[i % notes.length], dur: .1, lvl: [.85, .08], att: .003, rel: .02 });
+      cue('eve', t2 + o, { lift: 4 }); cue('eve', t2 + o + .06, { lift: 0 });
+    });
+    cue('eve', t2 + span + .1, { smile: 1 }); cue('eve', t2 + span + 1, { smile: 0 });
+    return t2 + span + .2;
+  };
+}
+function goodnightRecipe(t) { const a = eveDormant(t), b = walleSleep(t + .25); return Math.max(a, b); }
+
+const R = {
+  eve: {
+    boot: { name: 'Пробудження', cap: '✦', fn: eveBoot },
+    scan: { name: 'Сканер', cap: 'скан…', fn: eveScan },
+    curious: { name: 'Цікавість', cap: 'Hm?', fn: eveCurious },
+    surprise: { name: 'Здивування', cap: '!', fn: eveSurprise },
+    giggle: { name: 'Сміх', cap: 'hee-hee-hee', fn: t => eveGiggle(t) },
+    purr: { name: 'Муркотіння', cap: 'mmmm ♪', fn: t => evePurr(t) },
+    callWalle: { name: '«Ро-ліі!»', cap: 'Ro-llee!', fn: eveCallWalle },
+    eeva: { name: '«Ноо-ваа»', cap: 'Noo-vaa', fn: eveEeva },
+    alert: { name: '«Хто тут?»', cap: 'Who-o’s there?', fn: eveAlert },
+    dormant: { name: 'Дормант', cap: '…', fn: eveDormant },
+    cannon: { name: 'Плазмова гармата', cap: 'pew!', fn: eveCannon },
+    fly: { name: 'Політ', cap: 'whooosh', fn: t => eveFly(t) },
+  },
+  walle: {
+    boot: { name: 'Ранкове пробудження', cap: 'крх-крх… whirr-click', fn: walleBoot },
+    focus: { name: 'Whirr-click', cap: 'whirr-click', fn: walleFocus },
+    whoa: { name: '«Woooaah»', cap: 'Woooaah', fn: walleWhoa },
+    eh: { name: '«Eh?»', cap: 'Eh?', fn: walleEh },
+    treads: { name: 'Гусениці', cap: 'крх-крх', fn: t => walleTreads(t) },
+    compact: { name: 'Пресування сміття', cap: 'хрусь… Ta-da!', fn: walleCompact },
+    tada: { name: '«Ta-da!»', cap: 'Ta-da!', fn: walleTada },
+    shy: { name: 'Сором\'язливість', cap: 'mm-hmm…', fn: walleShy },
+    scared: { name: 'Переляк → кубик', cap: '!!', fn: walleScared },
+    chime: { name: 'Повна зарядка', cap: '☀ 100%', fn: walleChime },
+    lowBatt: { name: 'Розряджений', cap: 'ooohh…', fn: walleLowBatt },
+    callEve: { name: '«Ноо-вах?»', cap: 'Noo-vah?', fn: walleCallEve },
+    giggle: { name: 'Сміх', cap: 'heh-heh', fn: walleGiggle },
+    happy: { name: 'Радість', cap: '♪', fn: walleHappy },
+    hum: { name: 'Наспівує', cap: '♪ hmm-hmm', fn: walleHum },
+  },
+  both: {
+    duet: { name: '🤝 Тримаються за руки', cap: '💫', fn: duet },
+    night: { name: '🌙 Добраніч', cap: 'zzz', fn: goodnightRecipe },
+  },
+};
+
+// ───────────────────────── speech floor (one speaker at a time, like the single motor) ─────────────────────────
+let cur = null, seq = 0; const queue = [];
+function speak(who, key, o = {}) {
+  if (!AC) return;
+  const rec = typeof key === 'function' ? { fn: key, cap: '' } : R[who][key];
+  const item = { who, fn: rec.fn, cap: o.cap ?? rec.cap, pri: o.pri ?? 1, then: o.then };
+  if (cur) {
+    if (item.pri > cur.pri) stopCur();
+    else { if (item.pri > 0 && queue.length < 3) queue.push(item); return; }
+  }
+  runItem(item);
+}
+function runItem(item) {
+  curNodes = []; curTimers = [];
+  const t0 = AC.currentTime + .04;
+  let end = t0;
+  try { end = item.fn(t0); } catch (err) { console.error(err); }
+  const id = ++seq;
+  cur = { ...item, id, nodes: curNodes, timers: curTimers };
+  curNodes = null; curTimers = null;
+  caption(item.who, item.cap, end - t0);
+  setTimeout(() => {
+    if (!cur || cur.id !== id) return;
+    cur = null;
+    if (item.then) item.then(); else if (queue.length) runItem(queue.shift());
+  }, (end - AC.currentTime) * 1000 + 180);
+}
+function stopCur() {
+  if (!cur) return;
+  const t = AC.currentTime;
+  for (const k of ['eve', 'walle']) {
+    const gp = voices[k].out.gain;
+    gp.cancelScheduledValues(t); gp.setValueAtTime(gp.value, t); gp.linearRampToValueAtTime(0, t + .012); gp.linearRampToValueAtTime(1, t + .06);
+  }
+  for (const n of cur.nodes) { try { n.stop(t + .015); } catch (_) {} }
+  for (const id of cur.timers) clearTimeout(id);
+  cur = null;
+}
+const capW = $('#capW'), capE = $('#capE');
+function caption(who, text, dur) {
+  if (!text) return;
+  const els = who === 'both' ? [capW, capE] : [who === 'eve' ? capE : capW];
+  for (const el of els) {
+    el.textContent = text; el.classList.add('on');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), dur * 1000 + 900);
+  }
+}
+const toastEl = $('#toast');
+function toast(text) { toastEl.textContent = text; toastEl.classList.add('on'); clearTimeout(toastEl._t); toastEl._t = setTimeout(() => toastEl.classList.remove('on'), 2400); }
+
+// ───────────────────────── world state: lid, sleep, idle ─────────────────────────
+let asleep = true, lastInput = nowMs(), stageShake = 0;
+const lid = $('#lid'), lidVal = $('#lidVal');
+let lidA = 0, lidPrev = 0, lidPrevT = nowMs(), lastDetent = 0, peekTimer = null, creakT = 0;
+function hideOverlay() { $('#overlay').hidden = true; }
+function input() { lastInput = nowMs(); }
+function creakPulse(t, k) {
+  for (const [f, a] of [[640, 1], [1720, .6]]) {
+    const o = osc('sine', t, .012); o.frequency.value = f * (1 + (Math.random() - .5) * .08);
+    const gn = AC.createGain(); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(.35 * k * a, t + .0015);
+    gn.gain.exponentialRampToValueAtTime(.001, t + .012); o.connect(gn).connect(voices.fx.out);
+  }
+}
+function creak(v, dt) {     // stick-slip: pulse rate follows hinge speed
+  if (v < 4) return;
+  const t = AC.currentTime, rate = 18 + 100 * Math.min(1, v / 90), until = t + Math.min(dt, .1);
+  creakT = Math.max(creakT, t);
+  while (creakT < until) { creakPulse(creakT + .01, Math.min(1, .35 + v / 120)); creakT += (1 / rate) * (.85 + Math.random() * .3); }
+}
+function onLid(a) {
+  const n = nowMs(), dt = Math.max(1, n - lidPrevT) / 1000, vel = (a - lidPrev) / dt;
+  if (AC) {
+    const saved = curNodes; curNodes = null;   // hinge sounds are not part of any utterance
+    creak(Math.abs(vel), dt);
+    const det = Math.floor(a / 10);
+    if (det !== lastDetent) { click('fx', AC.currentTime + .005, { f0: 1200, f1: 300, dur: .01, lvl: .35 }); lastDetent = det; }
+    curNodes = saved;
+  }
+  lidA = a; lidVal.textContent = a + '°';
+  if (asleep && a > 55) wake();
+  else if (!asleep && a < 30 && vel < 0) goodnight();
+  if (asleep && a >= 8 && a <= 30) { if (!peekTimer) peekTimer = setTimeout(peek, 800); }
+  else { clearTimeout(peekTimer); peekTimer = null; }
+  lidPrev = a; lidPrevT = n;
+  input();
+}
+lid.addEventListener('pointerdown', () => { initAudio(); hideOverlay(); });
+lid.addEventListener('input', () => { initAudio(); hideOverlay(); onLid(+lid.value); });
+function animateLid(target, ms = 1500) {
+  initAudio(); hideOverlay();
+  const a0 = +lid.value, t0 = nowMs();
+  (function step() {
+    const k = Math.min(1, (nowMs() - t0) / ms), v = Math.round(a0 + (target - a0) * (1 - Math.pow(1 - k, 3)));
+    if (v !== +lid.value || k === 1) { lid.value = v; onLid(v); }
+    if (k < 1) requestAnimationFrame(step);
+  })();
+}
+$('#start').addEventListener('click', () => animateLid(110));
+function wake() {
+  asleep = false; queue.length = 0; stopCur(); hideOverlay();
+  applyCue('eve', { plant: false });
+  speak('walle', 'boot', { pri: 3, then: () =>
+    speak('walle', 'callEve', { pri: 2, then: () =>
+      speak('eve', 'boot', { pri: 2, then: () =>
+        speak('eve', 'callWalle', { pri: 2 }) }) }) });
+}
+function goodnight() {
+  asleep = true; queue.length = 0; stopCur();
+  speak('both', 'night', { pri: 3 });
+}
+function peek() {
+  peekTimer = null;
+  if (!asleep || !AC) return;
+  applyCue('eve', { open: .35, glow: .5 }); applyCue('walle', { height: .3, peek: true, irisL: .7 });
+  const saved = curNodes; curNodes = null;
+  pure('eve', AC.currentTime + .05, { f: 988, dur: .12, lvl: .2 });
+  curNodes = saved;
+  caption('eve', 'psst…', .6);
+  setTimeout(() => { if (asleep) { applyCue('eve', { open: 0, glow: 0 }); applyCue('walle', { height: 0, peek: false }); } }, 2200);
+}
+function ensureAwake() {
+  initAudio(); hideOverlay();
+  if (!asleep) return;
+  asleep = false; lid.value = 110; lidA = lidPrev = 110; lidVal.textContent = '110°';
+  applyCue('eve', { open: 1, glow: 1, float: 1, plant: false }); applyCue('walle', { height: 1, irisL: .7, irisR: .7 });
+}
+function awakeOrHint() {
+  if (asleep) { toast('Сплять 💤 Відкрий кришку повзунком або двічі натисни Пробіл'); return false; }
+  return true;
+}
+// idle banter
+const banter = [
+  () => speak('walle', 'callEve', { pri: 0, then: () => speak('eve', 'callWalle', { pri: 0 }) }),
+  () => speak('eve', 'scan', { pri: 0 }),
+  () => speak('walle', 'hum', { pri: 0, then: () => speak('eve', 'giggle', { pri: 0 }) }),
+  () => speak('walle', 'treads', { pri: 0 }),
+  () => speak('walle', 'focus', { pri: 0, then: () => speak('eve', 'curious', { pri: 0 }) }),
+];
+setInterval(() => {
+  if (!AC || asleep || cur || document.hidden) return;
+  if (nowMs() - lastInput > 26000 + Math.random() * 10000) { banter[Math.floor(Math.random() * banter.length)](); lastInput = nowMs(); }
+}, 1000);
+
+// ───────────────────────── gestures (pointer = trackpad / mouse / touch) ─────────────────────────
+const pointer = { x: 500, y: 280, t: -9e9 };
+const ptrs = new Map();
+let tapTimer = null, lastTap = { t: 0, who: null }, handHoldLatch = false;
+const sideOf = x => x < 500 ? 'walle' : 'eve';
+function toStage(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener('pointermove', e => {
+  const p = toStage(e); pointer.x = p.x; pointer.y = p.y; pointer.t = nowMs();
+  const st = ptrs.get(e.pointerId); if (!st) return;
+  const n = nowMs(), dx = p.x - st.x;
+  st.path += Math.hypot(dx, p.y - st.y); st.x = p.x; st.y = p.y;
+  if (Math.abs(dx) > 5) { const sg = Math.sign(dx); if (st.lastDx && sg !== st.lastDx) st.revs.push(n); st.lastDx = sg; }
+  st.revs = st.revs.filter(r => n - r < 1000);
+  if (asleep) return;
+  if (st.revs.length >= 3 && n - st.lastTickle > 1400) { st.lastTickle = n; st.revs = []; tickle(st.who); }
+  else if (st.path > 240 && n - st.t0 > 350 && n - st.lastStroke > 1900 && n - st.lastTickle > 900) { st.lastStroke = n; stroke(st.who); }
+  if (ptrs.size >= 2 && !handHoldLatch) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d < 120 && Math.hypot(a.x0 - b.x0, a.y0 - b.y0) > 220) { handHoldLatch = true; handHold(); }
+  }
+  input();
+});
+cv.addEventListener('pointerdown', e => {
+  initAudio(); hideOverlay();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const p = toStage(e); pointer.x = p.x; pointer.y = p.y; pointer.t = nowMs();
+  const st = { t0: nowMs(), x0: p.x, y0: p.y, x: p.x, y: p.y, path: 0, revs: [], lastDx: 0, who: sideOf(p.x), lastTickle: 0, lastStroke: 0, longFired: false };
+  st.long = setTimeout(() => { if (ptrs.get(e.pointerId) === st && st.path < 40) { st.longFired = true; forcePress(st.who); } }, 650);
+  ptrs.set(e.pointerId, st);
+  input();
+});
+function endPointer(e) {
+  const st = ptrs.get(e.pointerId); if (!st) return;
+  clearTimeout(st.long); ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) handHoldLatch = false;
+  if (e.type === 'pointercancel') return;
+  const dur = nowMs() - st.t0, travel = Math.hypot(st.x - st.x0, st.y - st.y0);
+  if (!st.longFired && dur < 260 && travel < 25) handleTap(st.who);
+  else if (!asleep && sideOf(st.x0) !== sideOf(st.x) && travel > 280 && !handHoldLatch) handHold();
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', () => { pointer.t = nowMs() - 2500; });
+// Safari on a Force Touch trackpad: a real force click
+let forceLatch = false;
+cv.addEventListener('webkitmouseforcechanged', e => {
+  if (e.webkitForce >= 2 && !forceLatch) { forceLatch = true; forcePress(sideOf(pointer.x)); }
+  if (e.webkitForce < 1) forceLatch = false;
+});
+function handleTap(who) {
+  if (!awakeOrHint()) return;
+  const n = nowMs();
+  if (lastTap.who === who && n - lastTap.t < 340) { clearTimeout(tapTimer); lastTap = { t: 0, who: null }; doubleTap(who); return; }
+  lastTap = { t: n, who };
+  tapTimer = setTimeout(() => tap(who), 300);
+}
+function tap(who) {
+  if (who === 'eve') { speak('eve', 'curious'); applyCue('walle', { look: 1 }); }
+  else { speak('walle', 'eh'); applyCue('eve', { look: -1 }); }
+}
+function doubleTap(who) { who === 'eve' ? speak('eve', 'eeva', { pri: 2 }) : speak('walle', 'tada', { pri: 2 }); }
+function stroke(who) {
+  if (who === 'eve') { speak('eve', 'purr'); if (Math.random() < .3) setTimeout(() => speak('walle', 'eh', { pri: 0 }), 600); }
+  else speak('walle', 'happy');
+}
+function tickle(who) { speak(who, 'giggle', { pri: 2 }); }
+function forcePress(who) {
+  if (!awakeOrHint()) return;
+  who === 'walle' ? speak('walle', 'compact', { pri: 2 }) : speak('eve', 'scan', { pri: 2 });
+}
+function handHold() { if (!awakeOrHint()) return; speak('both', 'duet', { pri: 2 }); }
+function shake() {
+  if (!awakeOrHint()) return;
+  stageShake = 1;
+  speak('walle', 'scared', { pri: 2, then: () => speak('eve', 'alert', { pri: 2, then: () => { if (Math.random() < .5) speak('eve', 'cannon', { pri: 1 }); } }) });
+}
+// knocks on the "chassis" (Space, or a phone's accelerometer)
+let knocks = [], knockTimer = null;
+function knock() {
+  initAudio(); hideOverlay();
+  knocks.push(nowMs()); stageShake = 1; input();
+  if (AC) { const saved = curNodes; curNodes = null; click('fx', AC.currentTime + .003, { f0: 260, f1: 70, dur: .05, lvl: .6 }); curNodes = saved; }
+  clearTimeout(knockTimer); knockTimer = setTimeout(resolveKnocks, 700);
+}
+function resolveKnocks() {
+  const ks = knocks; knocks = [];
+  if (asleep) { if (ks.length >= 2) animateLid(110); else toast('Тук… Ще раз, щоб розбудити'); return; }
+  if (ks.length === 1) speak('eve', 'surprise', { pri: 2, then: () => speak('walle', 'whoa', { pri: 1 }) });
+  else if (ks.length === 2) speak('walle', 'whoa', { pri: 2 });
+  else speak('both', echoRecipe(ks.slice(0, 12)), { pri: 2, cap: '♪ відлуння' });
+}
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); knock(); return; }
+  if (!'rnchsl'.includes(k) || !k) return;
+  initAudio(); hideOverlay(); input();
+  if (k === 'l') { animateLid(lidA > 50 ? 0 : 110); return; }
+  if (!awakeOrHint()) return;
+  if (k === 'r') speak('walle', 'callEve', { then: () => speak('eve', 'callWalle') });
+  if (k === 'n') speak('eve', 'callWalle', { then: () => speak('walle', 'shy') });
+  if (k === 'c') speak('walle', 'chime', { pri: 2 });
+  if (k === 's') shake();
+  if (k === 'h') handHold();
+});
+
+// ───────────────────────── phone sensors (tilt, shake, knock) ─────────────────────────
+const motionBtn = $('#motion');
+if ('DeviceMotionEvent' in window && matchMedia('(pointer:coarse)').matches) motionBtn.hidden = false;
+let motionOn = false;
+motionBtn.addEventListener('click', async () => {
+  initAudio();
+  if (motionOn) return;
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === 'function' && await DeviceMotionEvent.requestPermission() !== 'granted') { toast('Немає дозволу на сенсори'); return; }
+  } catch (_) { toast('Сенсори недоступні'); return; }
+  addEventListener('devicemotion', onMotion);
+  motionOn = true; motionBtn.classList.add('on'); motionBtn.textContent = '📱 Сенсори ✓';
+});
+const grav = { x: 0, y: 0, z: 9.8 };
+let lastTilt = 0, shakeHits = [], lastShake = 0, lastKnock = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  const n = nowMs();
+  grav.x += (a.x - grav.x) * .08; grav.y += (a.y - grav.y) * .08; grav.z += (a.z - grav.z) * .08;
+  const roll = Math.atan2(grav.x, Math.hypot(grav.y, grav.z)) * 180 / Math.PI;
+  const rr = e.rotationRate || {}, rot = Math.hypot(rr.alpha || 0, rr.beta || 0, rr.gamma || 0);
+  if (rot > 300) { shakeHits.push(n); shakeHits = shakeHits.filter(t => n - t < 800); if (shakeHits.length >= 6 && n - lastShake > 2500) { lastShake = n; shakeHits = []; shake(); } }
+  const lin = e.acceleration;
+  if (lin && lin.x != null && rot < 120 && n - lastKnock > 150 && n - lastShake > 1500) {
+    if (Math.hypot(lin.x, lin.y, lin.z) > 13) { lastKnock = n; knock(); }
+  }
+  if (!asleep && Math.abs(roll) > 12 && n - lastTilt > 1100 && !cur) {
+    lastTilt = n; input();
+    const dir = Math.sign(roll), speed = clamp((Math.abs(roll) - 12) / 30, 0, 1);
+    speak('walle', t => walleTreads(t, dir, speed), { cap: 'крх-крх', pri: 1 });
+    if (speed > .5) setTimeout(() => speak('eve', t => eveFly(t, speed), { cap: 'whooosh', pri: 0 }), 950);
+  }
+}
+
+// ───────────────────────── system signals ─────────────────────────
+let batteryLowSaid = false;
+function initBattery() {
+  if (!navigator.getBattery) return;
+  navigator.getBattery().then(b => {
+    applyCue('walle', { charge: b.level });
+    b.addEventListener('chargingchange', () => { if (b.charging && !asleep) speak('walle', 'chime', { pri: 2 }); });
+    b.addEventListener('levelchange', () => {
+      applyCue('walle', { charge: b.level });
+      if (b.level < .2 && !b.charging && !batteryLowSaid && !asleep) { batteryLowSaid = true; speak('walle', 'lowBatt'); }
+    });
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (!AC) return;
+  if (document.hidden) AC.suspend(); else { AC.resume(); if (!asleep) setTimeout(() => speak('walle', 'focus', { pri: 0 }), 300); }
+});
+
+// ───────────────────────── controls ─────────────────────────
+$('#vol').addEventListener('input', e => { if (master) master.gain.value = e.target.value / 100; });
+let tpOn = false;
+$('#tp').addEventListener('click', e => {
+  initAudio(); tpOn = !tpOn; e.target.classList.toggle('on', tpOn);
+  direct.gain.value = tpOn ? 0 : 1; colored.gain.value = tpOn ? 1.25 : 0;
+});
+const board = $('#board');
+for (const who of ['eve', 'walle', 'both']) {
+  const col = document.createElement('div'); col.className = 'col ' + who;
+  col.innerHTML = `<h3>${who === 'eve' ? 'НОВА' : who === 'walle' ? 'РОЛІ' : 'РАЗОМ'}</h3>`;
+  for (const [k, r] of Object.entries(R[who])) {
+    const b = document.createElement('button'); b.textContent = r.name;
+    b.onclick = () => {
+      if (who === 'both' && k === 'night') { animateLid(0, 1200); return; }
+      ensureAwake(); input(); speak(who, k, { pri: 2 });
+    };
+    col.appendChild(b);
+  }
+  board.appendChild(col);
+}
+
+// ───────────────────────── rendering ─────────────────────────
+const stars = Array.from({ length: 80 }, () => ({ x: Math.random() * W, y: Math.random() * 340, r: Math.random() * 1.3 + .3, p: Math.random() * 6 }));
+const towers = [[30, 210, 64], [104, 262, 48], [170, 318, 40], [852, 238, 58], [926, 190, 54], [790, 300, 38]];
+const rust = Array.from({ length: 9 }, () => ({ x: Math.random() * 170 - 85, y: 280 + Math.random() * 140, r: 3 + Math.random() * 6 }));
+function rr(x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+function blinkK(s) { const d = nowMs() - s.blink; return d < 0 || d > 170 ? 1 : Math.max(.05, Math.abs(Math.cos(Math.PI * d / 170))); }
+
+function drawBackground(t) {
+  const sky = g.createLinearGradient(0, 0, 0, 420); sky.addColorStop(0, '#060a14'); sky.addColorStop(1, '#162038');
+  g.fillStyle = sky; g.fillRect(0, 0, W, 420);
+  for (const s of stars) { g.globalAlpha = .35 + .35 * Math.sin(t * 1.3 + s.p); g.fillStyle = '#cfe0ff'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  if (C.walle.sun) {
+    const sg = g.createRadialGradient(130, 90, 4, 130, 90, 120); sg.addColorStop(0, 'rgba(255,220,110,.95)'); sg.addColorStop(.25, 'rgba(255,190,80,.35)'); sg.addColorStop(1, 'rgba(255,170,60,0)');
+    g.fillStyle = sg; g.fillRect(0, 0, 300, 260);
+  }
+  for (const [x, top, w] of towers) {
+    let y = top;
+    for (let i = 0; i < 5 && y < 420; i++) { const ww = w * (1 - i * .04) + (i % 2 ? 6 : -4); g.fillStyle = i % 2 ? '#0f1524' : '#121a2b'; g.fillRect(x - ww / 2 + (i % 2 ? 3 : -3), y, ww, (420 - top) / 5 + 1); y += (420 - top) / 5; }
+  }
+  const gr = g.createLinearGradient(0, 420, 0, H); gr.addColorStop(0, '#221d1a'); gr.addColorStop(1, '#0b0a0b');
+  g.fillStyle = gr; g.fillRect(0, 420, W, H - 420);
+  g.fillStyle = 'rgba(255,200,140,.06)'; g.fillRect(0, 419, W, 2);
+}
+
+function drawRolly(t) {
+  const s = C.walle, c = s.cur;
+  const jx = c.shake > .05 ? (Math.random() - .5) * 7 * c.shake : 0;
+  const x = 300 + c.dx + jx;
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, 474, 120, 11, 0, 0, 7); g.fill();
+  for (const sx of [-1, 1]) {
+    const wx = x + sx * 66, wy = 436;
+    g.fillStyle = '#1f2125'; g.beginPath(); g.arc(wx, wy, 34, 0, 7); g.fill();
+    g.strokeStyle = '#3a3d44'; g.lineWidth = 5; g.beginPath(); g.arc(wx, wy, 29, 0, 7); g.stroke();
+    g.strokeStyle = '#4d5a5c'; g.lineWidth = 3;
+    for (let k = 0; k < 4; k++) { const an = s.tread * 3 + k * Math.PI / 2; g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + Math.cos(an) * 25, wy + Math.sin(an) * 25); g.stroke(); }
+    g.fillStyle = '#7b8a8c'; g.beginPath(); g.arc(wx, wy, 12, 0, 7); g.fill();
+  }
+  // head first, so it can sink into the body
+  const headY = 318 - 140 * c.height - 14 * c.raise;
+  g.fillStyle = '#5d6b6d'; g.fillRect(x - 9, headY + 20, 18, Math.max(0, 300 - headY - 20));
+  g.save(); g.translate(x, headY); g.rotate((c.tiltL - c.tiltR) / 2 * Math.PI / 180);
+  g.strokeStyle = '#6f7d80'; g.lineWidth = 3; g.beginPath(); g.moveTo(22, -32); g.quadraticCurveTo(32, -48, 26, -60); g.stroke();
+  const bulb = .3 + Math.min(.7, s.level * 5);
+  g.shadowColor = '#ffb347'; g.shadowBlur = 8 + 20 * bulb; g.fillStyle = `rgba(255,${170 + 50 * bulb | 0},90,${.45 + .55 * bulb})`;
+  g.beginPath(); g.arc(26, -62, 6, 0, 7); g.fill(); g.shadowBlur = 0;
+  rr(-66, -34, 132, 68, 34);
+  const hg = g.createLinearGradient(0, -34, 0, 34); hg.addColorStop(0, '#e6a46a'); hg.addColorStop(1, '#92532a');
+  g.fillStyle = hg; g.fill(); g.strokeStyle = '#5e3518'; g.lineWidth = 3; g.stroke();
+  for (const sd of [-1, 1]) { g.fillStyle = '#6f7d80'; g.beginPath(); g.arc(sd * 66, 0, 11, 0, 7); g.fill(); g.fillStyle = '#4a5557'; g.beginPath(); g.arc(sd * 66, 0, 5, 0, 7); g.fill(); }
+  const iris = (c.irisL + c.irisR) / 2, gx = s.gaze.x * 8, gy = s.gaze.y * 5;
+  g.fillStyle = '#2a2f33'; g.beginPath(); g.arc(0, 0, 31, 0, 7); g.fill();
+  g.fillStyle = '#0d1012'; g.beginPath(); g.arc(gx * .4, gy * .4, 25, 0, 7); g.fill();
+  g.strokeStyle = '#3b434a'; g.lineWidth = 2;
+  for (let k = 0; k < 8; k++) { const an = k / 8 * Math.PI * 2 + iris * 3; g.beginPath(); g.moveTo(gx * .4 + Math.cos(an) * 19, gy * .4 + Math.sin(an) * 19); g.lineTo(gx * .4 + Math.cos(an + .5) * 24, gy * .4 + Math.sin(an + .5) * 24); g.stroke(); }
+  const ir = 5 + 13 * iris;
+  const ig = g.createRadialGradient(gx, gy, 1, gx, gy, ir); ig.addColorStop(0, '#fff2d6'); ig.addColorStop(.3, '#ffb347'); ig.addColorStop(1, 'rgba(120,50,0,.2)');
+  g.shadowColor = '#ffb347'; g.shadowBlur = 6 + 18 * Math.min(1, s.level * 4);
+  g.fillStyle = ig; g.beginPath(); g.arc(gx, gy, ir, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(gx - ir * .4, gy - ir * .45, 2.2, 0, 7); g.fill();
+  const lidK = Math.max(c.squint * .5, 1 - blinkK(s));
+  if (lidK > .02) { g.save(); g.beginPath(); g.arc(0, 0, 31, 0, 7); g.clip(); g.fillStyle = '#b36d38'; g.fillRect(-31, -31, 62, 62 * lidK); g.restore(); }
+  g.save(); g.translate(0, -36); g.rotate(c.brow * .22); g.fillStyle = '#5e3518'; rr(-26, -4, 52, 8, 4); g.fill(); g.restore();
+  if (c.blush > .02) { g.fillStyle = `rgba(255,110,140,${.55 * c.blush})`; for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(sd * 46, 17, 11, 5, 0, 0, 7); g.fill(); } }
+  g.restore();
+  // body: a rounded tin drum with copper bands
+  const bg = g.createLinearGradient(x - 88, 0, x + 88, 0); bg.addColorStop(0, '#1b5753'); bg.addColorStop(.5, '#3aa396'); bg.addColorStop(1, '#174c49');
+  rr(x - 88, 280, 176, 150, 38); g.fillStyle = bg; g.fill(); g.strokeStyle = '#0f3532'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#c47c40'; g.fillRect(x - 86, 298, 172, 7); g.fillRect(x - 84, 404, 168, 7);
+  g.fillStyle = '#8a5226'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(x - 72 + i * 24, 301.5, 2, 0, 7); g.fill(); }
+  rr(x - 56, 318, 112, 36, 6); g.fillStyle = '#0e2321'; g.fill();
+  const filled = Math.round(c.charge * 8), blinkRed = s.low && Math.sin(t * 10) > 0;
+  for (let i = 0; i < 8; i++) { g.fillStyle = i < filled ? (blinkRed ? '#ff4b3a' : i < 2 ? '#ffcf3a' : '#9ff2b0') : '#1f3a37'; g.fillRect(x - 22 + i * 9, 325, 6, 22); }
+  g.fillStyle = s.sun ? '#ffd84a' : '#4f6a5c';
+  g.beginPath(); g.arc(x - 40, 336, 6, 0, 7); g.fill();
+  g.strokeStyle = g.fillStyle; g.lineWidth = 1.6;
+  for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4; g.beginPath(); g.moveTo(x - 40 + Math.cos(an) * 8.5, 336 + Math.sin(an) * 8.5); g.lineTo(x - 40 + Math.cos(an) * 12, 336 + Math.sin(an) * 12); g.stroke(); }
+  g.fillStyle = 'rgba(8,36,34,.7)'; g.font = 'bold 13px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('R-01', x, 390);
+  for (const side of [-1, 1]) {
+    const sw = Math.sin(t * 2 + side) * .12 + (c.shake > .05 ? (Math.random() - .5) * .5 : 0);
+    g.save(); g.translate(x + side * 86, 342); g.rotate(-side * (.35 + sw));
+    g.strokeStyle = '#6f7d80'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 40); g.stroke();
+    g.lineWidth = 4; g.beginPath(); g.moveTo(0, 40); g.lineTo(-7, 51); g.moveTo(0, 40); g.lineTo(7, 51); g.stroke();
+    g.restore();
+  }
+  const cubeAge = nowMs() - s.cube;
+  if (cubeAge < 5000) {
+    const cx = x + 118, a = cubeAge < 300 ? cubeAge / 300 : cubeAge > 4500 ? (5000 - cubeAge) / 500 : 1;
+    g.globalAlpha = a; g.fillStyle = '#6b5233'; g.fillRect(cx - 14, 446, 28, 26); g.strokeStyle = '#3e2f1d'; g.lineWidth = 2; g.strokeRect(cx - 14, 446, 28, 26);
+    g.beginPath(); g.moveTo(cx - 14, 455); g.lineTo(cx + 14, 458); g.moveTo(cx - 6, 446); g.lineTo(cx - 3, 472); g.stroke(); g.globalAlpha = 1;
+  }
+}
+
+function drawRing(x, cy, tilt, a, s, back) {
+  g.save(); g.translate(x, cy); g.rotate(tilt);
+  const glow = .35 + Math.min(.65, s.level * 4);
+  g.strokeStyle = `rgba(190,170,255,${.3 + .4 * glow})`; g.lineWidth = 3;
+  g.beginPath(); if (back) g.ellipse(0, 0, 112, 20, 0, Math.PI, Math.PI * 2); else g.ellipse(0, 0, 112, 20, 0, 0, Math.PI); g.stroke();
+  for (let k = 0; k < 6; k++) {
+    const an = a + k * Math.PI / 3, sn = Math.sin(an);
+    if ((sn < 0) !== back) continue;
+    g.fillStyle = `rgba(110,242,196,${.45 + .55 * glow})`; g.beginPath(); g.arc(Math.cos(an) * 112, sn * 20, 3.2, 0, 7); g.fill();
+  }
+  g.restore();
+}
+function drawNova(t) {
+  const s = C.eve, c = s.cur, x = 700, R0 = 74;
+  const bob = Math.sin(t * 1.5) * 7 * c.float;
+  const cy = 392 - c.float * 110 + bob - c.lift;
+  const sc = clamp(1 - (470 - cy - R0) / 260, .4, 1);
+  g.fillStyle = `rgba(0,0,0,${.15 + .3 * sc})`; g.beginPath(); g.ellipse(x, 474, 72 * sc, 9 * sc, 0, 0, 7); g.fill();
+  if (c.float > .3) {
+    const th = (.4 + Math.min(.6, s.level * 4) + Math.random() * .15) * c.float;
+    const tg = g.createRadialGradient(x, cy + R0 + 6, 2, x, cy + R0 + 6, 38); tg.addColorStop(0, `rgba(110,242,196,${.55 * th})`); tg.addColorStop(1, 'rgba(110,242,196,0)');
+    g.fillStyle = tg; g.fillRect(x - 42, cy + R0 - 32, 84, 84);
+  }
+  const ringTilt = -.18 + c.tilt * Math.PI / 360, ringA = t * .8;
+  drawRing(x, cy, ringTilt, ringA, s, true);
+  const og = g.createRadialGradient(x - 26, cy - 30, 8, x, cy, R0 + 10); og.addColorStop(0, '#fbf8ff'); og.addColorStop(.55, '#cdbff0'); og.addColorStop(1, '#6b58a4');
+  g.fillStyle = og; g.beginPath(); g.arc(x, cy, R0, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(80,60,140,.35)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, cy + 32, R0 * .9, 13, 0, 0, Math.PI); g.stroke();
+  if (s.plant) {
+    g.shadowColor = '#6ef2c4'; g.shadowBlur = 16; g.fillStyle = `rgba(110,242,196,${.45 + .4 * Math.sin(t * 2.5)})`;
+    g.beginPath(); g.arc(x, cy + 50, 5, 0, 7); g.fill(); g.shadowBlur = 0;
+  }
+  g.save(); g.translate(x, cy - 6); g.rotate(c.tilt * Math.PI / 180);
+  rr(-52, -26, 104, 52, 26); g.fillStyle = '#0b0716'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
+  const open = c.open * blinkK(s), glow = c.glow * (.65 + Math.min(1.3, s.level * 5));
+  if (c.glow > .02 && (open > .03 || c.smile > .45 || s.overlay === 'cross')) {
+    const k = Math.min(1, glow);
+    const col = `rgba(${110 + 80 * k | 0},242,${196 + 40 * k | 0},${.35 + .65 * Math.min(1, c.glow)})`;
+    g.shadowColor = '#6ef2c4'; g.shadowBlur = 6 + 24 * Math.min(1.4, glow); g.fillStyle = col; g.strokeStyle = col;
+    for (const side of [-1, 1]) {
+      const ex = side * 22 + s.gaze.x * 9, ey = s.gaze.y * 5;
+      const rx = 8 * c.size, ry = 13 * c.size * Math.max(.07, open * (1 - c.squint * .6));
+      g.save(); g.translate(ex, ey); g.rotate(side * c.brow * .32);
+      if (s.overlay === 'cross' && side > 0) {
+        g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.stroke();
+        g.beginPath(); g.moveTo(-15, 0); g.lineTo(15, 0); g.moveTo(0, -14); g.lineTo(0, 14); g.stroke();
+      } else if (c.smile > .45) {
+        g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.ellipse(0, 6, 10 * c.size, 11 * c.size, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+      } else { rr(-rx, -ry, rx * 2, ry * 2, Math.min(rx, ry)); g.fill(); }
+      g.restore();
+    }
+    if (s.overlay === 'scan') { g.globalAlpha = .7; g.fillRect(Math.sin(t * 4.2) * 40 - 1.5, -20, 3, 40); g.globalAlpha = 1; }
+    g.shadowBlur = 0;
+  }
+  g.restore();
+  drawRing(x, cy, ringTilt, ringA, s, false);
+}
+
+function drawSpark() {
+  const age = nowMs() - C.eve.spark; if (age > 1000) return;
+  const k = age / 1000, x = 500, y = 330;
+  const gl = g.createRadialGradient(x, y, 2, x, y, 90 * (1 - k * .5)); gl.addColorStop(0, `rgba(255,245,180,${.9 * (1 - k)})`); gl.addColorStop(1, 'rgba(255,245,180,0)');
+  g.fillStyle = gl; g.fillRect(x - 100, y - 100, 200, 200);
+  g.strokeStyle = `rgba(255,240,170,${1 - k})`; g.lineWidth = 2;
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + i, r0 = 12 + 30 * k, r1 = r0 + 18 + 30 * k; g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.stroke(); }
+}
+function drawSleepZ(t) {
+  if (!asleep || lidA < 12) return;
+  g.fillStyle = 'rgba(200,215,240,.5)'; g.font = '600 18px -apple-system,system-ui,sans-serif'; g.textAlign = 'left';
+  for (let i = 0; i < 3; i++) { const p = (t * .35 + i / 3) % 1; g.globalAlpha = Math.sin(p * Math.PI) * .7; g.fillText('z', 390 + p * 30 + i * 6, 250 - p * 70); }
+  g.globalAlpha = 1;
+}
+function drawLid() {
+  const cover = clamp(1 - lidA / 100, 0, 1); if (cover <= 0) return;
+  const y = H * cover;
+  g.fillStyle = 'rgba(2,3,6,.97)'; g.fillRect(0, 0, W, y);
+  const eg = g.createLinearGradient(0, y, 0, y + 26); eg.addColorStop(0, 'rgba(2,3,6,.7)'); eg.addColorStop(1, 'rgba(2,3,6,0)');
+  g.fillStyle = eg; g.fillRect(0, y, W, 26);
+  g.fillStyle = '#323a49'; g.fillRect(0, y - 3, W, 3);
+}
+
+let lastFrame = nowMs();
+function update(dt) {
+  const n = nowMs();
+  for (const k of ['eve', 'walle']) {
+    const s = C[k];
+    for (const p in s.cur) s.cur[p] += (s.tgt[p] - s.cur[p]) * Math.min(1, dt * (p === 'height' ? 6 : p === 'dx' ? 3 : 9));
+    if (AC) {
+      const v = voices[k]; v.an.getFloatTimeDomainData(v.buf);
+      let sum = 0; for (let i = 0; i < v.buf.length; i++) sum += v.buf[i] * v.buf[i];
+      s.level = Math.max(Math.sqrt(sum / v.buf.length), s.level * .9);
+    }
+    const hx = k === 'eve' ? 700 : 300 + s.cur.dx, hy = k === 'eve' ? 386 - s.cur.float * 110 : 318 - 140 * s.cur.height;
+    let gx, gy;
+    if (s.look && n < s.look.until) { gx = s.look.x; gy = 0; }
+    else if (n - pointer.t < 3500) { gx = clamp((pointer.x - hx) / 260, -1, 1); gy = clamp((pointer.y - hy) / 200, -1, 1); }
+    else { if (n > (s.wanderNext || 0)) { s.wander = { x: Math.random() * 2 - 1, y: Math.random() * .8 - .4 }; s.wanderNext = n + 1500 + Math.random() * 2500; } gx = s.wander.x; gy = s.wander.y; }
+    s.gaze.x += (gx - s.gaze.x) * Math.min(1, dt * 8); s.gaze.y += (gy - s.gaze.y) * Math.min(1, dt * 8);
+    if (n > (s.nextBlink || 0)) { if (!asleep) s.blink = n; s.nextBlink = n + 2500 + Math.random() * 4500; }
+  }
+  C.walle.tread += C.walle.treadV * dt;
+  stageShake *= Math.pow(.02, dt);
+}
+function frame() {
+  const n = nowMs(), dt = Math.min(.05, (n - lastFrame) / 1000); lastFrame = n;
+  const t = n / 1000;
+  update(dt);
+  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  if (stageShake > .02) g.translate((Math.random() - .5) * 6 * stageShake, (Math.random() - .5) * 4 * stageShake);
+  drawBackground(t); drawRolly(t); drawNova(t); drawSpark(); drawSleepZ(t);
+  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  drawLid();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
