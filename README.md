@@ -18,6 +18,7 @@ Built on top of [`os6/nospeaker`](https://github.com/os6/nospeaker) (MIT License
   - **Multitouch & Force Touch Pressure**: `MTRegisterContactFrameCallback` + `NSEvent.pressure` combine across every mode — light touch purrs, medium press spools boost, deep Force Click fires plasma cannon / flat-shift blip / compactor crunch.
   - **Everyday System & Power Hooks**: Live `pmset` AC/battery events (charger plug-in chime, low-battery alert), `NSWorkspace.willSleepNotification` / `screensDidSleepNotification` / `willPowerOffNotification`, CPU build-load autopilot (`Auto CPU` with `OffManual` vs `ParkedAuto`), and active mic/clamshell auto-quiet.
 - **Interactive Modes**
+  - **Gyro Pad (`--gyro-pad`)**: Twitter pull-to-refresh tactile physics driven by tilt acceleration and departure from a calibrated `(roll₀, pitch₀)` spatial anchor — with `Twitter Pull`, `Detent Wheel`, `Geiger`, and `Wall Boundary` styles plus live range, notch step, deadzone, sensitivity, intensity, and hysteresis tuning.
   - **WALL·E & EVE Companion (`--companion`)**: Animated 60fps eyes + G-major pentatonic / F#->G-transposed synth voices reacting to touch, pressure, lid peek, tilt, and idle banter.
   - **BotLab (`--lab`)**: 6 physical sensor games — **Fidget Safe**, **Starship Airlock**, **Acoustic Bubble Level**, **Plant Radar**, **Lid Accordion**, and **Haptic Typewriter**.
 

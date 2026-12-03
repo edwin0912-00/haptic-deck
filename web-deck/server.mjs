@@ -102,6 +102,24 @@ const state = {
   standbyHaptics: false,
   audioOut: "pad",
   gyroStats: { load: 0, bias: 0 },
+  gyroPad: {
+    enabled: false,
+    source: "hybrid",
+    style: "twitter",
+    rangeDeg: 14,
+    deadzoneDeg: 1.8,
+    stepDeg: 2.5,
+    motionSens: 1.0,
+    intensity: 0.75,
+    hysteresis: 0.68,
+    anchor: { roll: 0, pitch: 0 },
+    distanceDeg: 0,
+    progress: 0,
+    motionScore: 0,
+    latched: false,
+    lastNotch: -1,
+    lastEvent: null,
+  },
   power: { onAC: true, percent: 100, source: "Checking..." },
   everydayLog: [],
   sensorsEnabled: true,
@@ -140,6 +158,13 @@ let lastTiltEventMs = 0;
 let lastKnownAC = null;
 let lastKnownBattery = null;
 let simTiltOverride = null;
+let gyroPadPrevRoll = null;
+let gyroPadPrevPitch = null;
+let gyroPadPrevMs = 0;
+let gyroPadMotionEma = 0;
+let gyroPadLastGeigerMs = 0;
+let gyroPadLastPulseMs = 0;
+let gyroPadLastSseMs = 0;
 let cpuTimer = null;
 let agentsTimer = null;
 let prevCpu = sampleCpu();
@@ -174,7 +199,7 @@ function broadcastState() {
 }
 
 function sendLive(cmd) {
-  if (activeChild && (state.mode === "engine-live" || state.mode === "companion" || state.mode === "lab")) {
+  if (activeChild && (state.mode === "engine-live" || state.mode === "companion" || state.mode === "lab" || state.mode === "gyro-pad")) {
     try {
       if (activeChild.stdin.writable) activeChild.stdin.write(`${cmd}\n`);
     } catch {
@@ -196,6 +221,8 @@ function stopChild(graceful = true) {
     state.gas = 0;
     state.rpm = 0;
     state.companion = null;
+    state.gyroPad.enabled = false;
+    state.gyroPad.latched = false;
     return;
   }
   if (graceful && state.mode === "engine-live") {
@@ -221,6 +248,8 @@ function stopChild(graceful = true) {
   state.gas = 0;
   state.rpm = 0;
   state.companion = null;
+  state.gyroPad.enabled = false;
+  state.gyroPad.latched = false;
   state.bankL = 0;
   state.bankR = 0;
   state.shiftFlash = false;
@@ -680,6 +709,133 @@ function handleHardwareSensors(frame) {
       }
     }
     prevImuAccel = { ax, ay, az };
+    if (state.mode === "gyro-pad" || state.gyroPad.enabled) {
+      stepGyroPad(activeImu, now);
+    }
+  }
+}
+
+function emitGyroPadCue(kind, hz, levelScale = 1.0, roll = 0, pitch = 0, now = Date.now()) {
+  const gp = state.gyroPad;
+  const lvl = Math.min(1, Math.max(0.08, gp.intensity * levelScale));
+  const roundedHz = Math.round(hz);
+  gp.lastEvent = { kind, hz: roundedHz, ts: now };
+  if (state.mode === "gyro-pad" && state.audioOut !== "spk") {
+    if (kind === "tick") sendLive(`tick ${lvl.toFixed(3)} ${roundedHz}`);
+    else sendLive(`${kind} ${lvl.toFixed(3)}`);
+  }
+  sseBroadcast("gyropad", { ...gp, roll, pitch, hit: kind, hz: roundedHz, ts: now });
+}
+
+function stepGyroPad(imu, now) {
+  const gp = state.gyroPad;
+  const roll = Number(imu.roll || 0);
+  const pitch = Number(imu.pitch || 0);
+  const dt = gyroPadPrevMs > 0 ? Math.max(0.015, Math.min(0.2, (now - gyroPadPrevMs) / 1000)) : 0.04;
+
+  // Spatial departure radius from anchor point (roll0, pitch0)
+  const dSpace = Math.hypot(roll - gp.anchor.roll, pitch - gp.anchor.pitch);
+  const span = Math.max(1, gp.rangeDeg - gp.deadzoneDeg);
+  const spatialProg = clamp01((dSpace - gp.deadzoneDeg) / span);
+
+  // Dynamic tilt velocity + acceleration impulse
+  const tiltRate = gyroPadPrevRoll !== null ? Math.hypot(roll - gyroPadPrevRoll, pitch - gyroPadPrevPitch) / dt : 0;
+  const gyroNorm = Math.hypot(Number(imu.gx || 0), Number(imu.gy || 0), Number(imu.gz || 0));
+  const accelDev = Math.abs(Math.hypot(Number(imu.ax || 0), Number(imu.ay || 0), Number(imu.az || -1)) - 1.0) * 65;
+  const rawMotion = Math.max(tiltRate, gyroNorm * 1.15, accelDev);
+  gyroPadMotionEma = gyroPadMotionEma * 0.48 + rawMotion * 0.52;
+
+  gyroPadPrevRoll = roll;
+  gyroPadPrevPitch = pitch;
+  gyroPadPrevMs = now;
+
+  const peakMotionRef = 58 / Math.max(0.2, gp.motionSens);
+  const motionProg = clamp01(Math.max(0, gyroPadMotionEma - 4) / peakMotionRef);
+  const progress =
+    gp.source === "spatial" ? spatialProg :
+    gp.source === "motion" ? motionProg :
+    Math.max(spatialProg, motionProg);
+
+  gp.distanceDeg = Number(dSpace.toFixed(2));
+  gp.progress = Number(progress.toFixed(3));
+  gp.motionScore = Number(motionProg.toFixed(3));
+
+  if (now - gyroPadLastSseMs >= 45) {
+    gyroPadLastSseMs = now;
+    sseBroadcast("gyropad", { ...gp, roll, pitch, hit: null, ts: now });
+  }
+
+  const notch = progress <= 0 ? -1 : Math.floor((progress * gp.rangeDeg) / Math.max(0.5, gp.stepDeg));
+  const minCooldownOk = (now - gyroPadLastPulseMs) >= 34;
+
+  if (gp.style === "twitter") {
+    if (progress >= 1.0 && !gp.latched) {
+      gp.latched = true;
+      gp.lastNotch = notch;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("peak", 340, 1.0, roll, pitch, now);
+      return;
+    }
+    if (gp.latched && progress <= gp.hysteresis) {
+      gp.latched = false;
+      gp.lastNotch = Math.max(-1, notch);
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("return", 175, 0.72, roll, pitch, now);
+      return;
+    }
+    if (!gp.latched && notch > gp.lastNotch && minCooldownOk) {
+      gp.lastNotch = notch;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("tick", 165 + progress * 205, 0.38 + progress * 0.45, roll, pitch, now);
+    } else if (!gp.latched && notch < gp.lastNotch) {
+      gp.lastNotch = notch;
+    }
+  } else if (gp.style === "detent") {
+    if (progress >= 1.0 && !gp.latched) {
+      gp.latched = true;
+      gp.lastNotch = notch;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("peak", 320, 0.95, roll, pitch, now);
+      return;
+    }
+    if (gp.latched && progress <= gp.hysteresis) gp.latched = false;
+    if (notch !== gp.lastNotch && notch >= 0 && minCooldownOk) {
+      gp.lastNotch = notch;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("tick", 220 + progress * 90, 0.68, roll, pitch, now);
+    } else if (notch < 0) {
+      gp.lastNotch = -1;
+    }
+  } else if (gp.style === "geiger") {
+    if (progress >= 1.0 && !gp.latched) {
+      gp.latched = true;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("peak", 360, 1.0, roll, pitch, now);
+      return;
+    }
+    if (gp.latched && progress <= gp.hysteresis) {
+      gp.latched = false;
+      emitGyroPadCue("return", 165, 0.6, roll, pitch, now);
+      return;
+    }
+    if (!gp.latched && progress > 0.08) {
+      const interval = 280 - progress * 235;
+      if (now - gyroPadLastGeigerMs >= interval) {
+        gyroPadLastGeigerMs = now;
+        gyroPadLastPulseMs = now;
+        emitGyroPadCue("tick", 190 + progress * 240, 0.35 + progress * 0.55, roll, pitch, now);
+      }
+    }
+  } else if (gp.style === "boundary") {
+    if (progress >= 1.0 && !gp.latched) {
+      gp.latched = true;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("wall", 118, 1.0, roll, pitch, now);
+    } else if (gp.latched && progress <= gp.hysteresis) {
+      gp.latched = false;
+      gyroPadLastPulseMs = now;
+      emitGyroPadCue("return", 180, 0.55, roll, pitch, now);
+    }
   }
 }
 
@@ -896,6 +1052,61 @@ const server = http.createServer(async (req, res) => {
       }
       case "/api/gyro-toggle": {
         state.gyroActive = Boolean(body.enabled);
+        return json(res, 200, broadcastState());
+      }
+      case "/api/gyro-pad": {
+        const gp = state.gyroPad;
+        if (typeof body.enabled === "boolean") gp.enabled = body.enabled;
+        if (["motion", "spatial", "hybrid"].includes(body.source)) gp.source = body.source;
+        if (["twitter", "detent", "geiger", "boundary"].includes(body.style)) gp.style = body.style;
+        if (typeof body.rangeDeg === "number") gp.rangeDeg = Math.min(45, Math.max(3, body.rangeDeg));
+        if (typeof body.deadzoneDeg === "number") gp.deadzoneDeg = Math.min(8, Math.max(0.2, body.deadzoneDeg));
+        if (typeof body.stepDeg === "number") gp.stepDeg = Math.min(10, Math.max(0.8, body.stepDeg));
+        if (typeof body.motionSens === "number") gp.motionSens = Math.min(2.5, Math.max(0.2, body.motionSens));
+        if (typeof body.intensity === "number") gp.intensity = Math.min(1.0, Math.max(0.1, body.intensity));
+        if (typeof body.hysteresis === "number") gp.hysteresis = Math.min(0.92, Math.max(0.4, body.hysteresis));
+
+        if (gp.enabled && state.mode !== "gyro-pad") {
+          const imu = state.sensors?.imu || {};
+          if (imu.active && gp.anchor.roll === 0 && gp.anchor.pitch === 0) {
+            gp.anchor = { roll: Number((imu.roll || 0).toFixed(2)), pitch: Number((imu.pitch || 0).toFixed(2)) };
+          }
+          gp.latched = false;
+          gp.lastNotch = -1;
+          spawnNospeaker(["--gyro-pad"], "gyro-pad");
+          gp.enabled = true;
+        } else if (body.enabled === false && state.mode === "gyro-pad") {
+          stopChild(false);
+        }
+        return json(res, 200, broadcastState());
+      }
+      case "/api/gyro-pad-anchor": {
+        const imu = state.sensors?.imu || {};
+        const roll = typeof body.roll === "number" ? body.roll : Number(imu.roll || 0);
+        const pitch = typeof body.pitch === "number" ? body.pitch : Number(imu.pitch || 0);
+        state.gyroPad.anchor = { roll: Number(roll.toFixed(2)), pitch: Number(pitch.toFixed(2)) };
+        state.gyroPad.latched = false;
+        state.gyroPad.lastNotch = -1;
+        state.gyroPad.distanceDeg = 0;
+        state.gyroPad.progress = 0;
+        pushEverydayEvent("gyro-anchor", "📍 Точку в просторі зафіксовано", `Якір (${state.gyroPad.anchor.roll}°, ${state.gyroPad.anchor.pitch}°)`);
+        return json(res, 200, broadcastState());
+      }
+      case "/api/gyro-pad-test": {
+        const ev = String(body.event || "peak");
+        if (!state.gyroPad.enabled || state.mode !== "gyro-pad") {
+          state.gyroPad.enabled = true;
+          spawnNospeaker(["--gyro-pad"], "gyro-pad");
+        }
+        const imu = state.sensors?.imu || {};
+        if (ev === "ramp") {
+          emitGyroPadCue("tick", 180, 0.5, imu.roll || 0, imu.pitch || 0);
+          setTimeout(() => emitGyroPadCue("tick", 240, 0.65, imu.roll || 0, imu.pitch || 0), 90);
+          setTimeout(() => emitGyroPadCue("tick", 310, 0.8, imu.roll || 0, imu.pitch || 0), 180);
+          setTimeout(() => emitGyroPadCue("peak", 350, 1.0, imu.roll || 0, imu.pitch || 0), 290);
+        } else {
+          emitGyroPadCue(["tick", "peak", "return", "wall"].includes(ev) ? ev : "peak", ev === "tick" ? 240 : 340, 1.0, imu.roll || 0, imu.pitch || 0);
+        }
         return json(res, 200, broadcastState());
       }
       case "/api/everyday": {

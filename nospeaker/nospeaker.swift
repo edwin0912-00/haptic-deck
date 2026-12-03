@@ -2403,6 +2403,36 @@ func runCompanion(mode initialMode: String) {
     }
 }
 
+/// Ultra-low-latency Gyro Pad pulse player (Twitter pull-to-refresh tension ticks, peak double-snap, spring return & wall).
+func runGyroPadCli() {
+    setbuf(stdout, nil)
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
+    while !interrupted(), let line = readLine(strippingNewline: true) {
+        let parts = line.split(separator: " ")
+        guard let cmd = parts.first?.lowercased() else { continue }
+        let lvl = parts.count > 1 ? Float(min(1.0, max(0.05, Double(parts[1]) ?? 0.7))) : 0.7
+        let hzArg = parts.count > 2 ? min(3200.0, max(90.0, Double(parts[2]) ?? 220.0)) : 220.0
+        switch cmd {
+        case "tick":
+            let f1 = avoidDeadSpot(hzArg)
+            let f2 = avoidDeadSpot(min(3200.0, f1 * 2.15))
+            play([(f1, 1.0), (f2, 0.36)], ms: 8.0, level: lvl)
+        case "peak":
+            play([(avoidDeadSpot(215.0), 1.0), (avoidDeadSpot(670.0), 0.45)], ms: 7.5, level: min(1.0, lvl * 0.74))
+            usleep(13_000)
+            play([(avoidDeadSpot(340.0), 1.0), (avoidDeadSpot(890.0), 0.58)], ms: 16.0, level: lvl)
+        case "return":
+            play([(avoidDeadSpot(175.0), 1.0), (avoidDeadSpot(430.0), 0.32)], ms: 9.0, level: min(1.0, lvl * 0.62))
+        case "wall":
+            play([(avoidDeadSpot(115.0), 1.0), (avoidDeadSpot(260.0), 0.52)], ms: 20.0, level: lvl)
+        case "stop", "kill", "quit", "exit":
+            return
+        default:
+            break
+        }
+    }
+}
+
 /// Short non-intrusive everyday haptic notifications (`build-ok`, `build-fail`, `needs-input`, `tick`).
 func playSignal(_ kind: String) {
     switch kind.lowercased() {
@@ -3414,6 +3444,7 @@ let wantsV8Live = flag("--v8-live")
 let wantsEngineLive = flag("--engine-live")
 let wantsSensors = flag("--sensors")
 let wantsSensorsStream = flag("--sensors-stream")
+let wantsGyroPad = flag("--gyro-pad")
 let labOpt = option("--lab", example: "safe")
 let wantsCalibrate = flag("--calibrate")
 let wantsImuBridge = flag("--imu-bridge")
@@ -3444,9 +3475,10 @@ if wantsImuBridge {
 motor = openMotor()
 motorPointer = Unmanaged.passUnretained(motor! as AnyObject).toOpaque()
 
-if wantsCalibrate || companionOpt != nil || labOpt != nil || (args.first == "signal" && args.count >= 2) {
+if wantsCalibrate || wantsGyroPad || companionOpt != nil || labOpt != nil || (args.first == "signal" && args.count >= 2) {
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
     if wantsCalibrate { calibrateResonance() }
+    if wantsGyroPad { runGyroPadCli() }
     if let comp = companionOpt { runCompanion(mode: comp) }
     if let lm = labOpt { runLabCli(mode: lm) }
     if args.first == "signal" && args.count >= 2 { playSignal(args[1]) }

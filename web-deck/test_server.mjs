@@ -42,6 +42,18 @@ assert.equal(shOff.standbyHaptics, false);
 
 const sim = await post("/api/simulate-everyday", { scenario: "gyro-tilt" });
 assert.equal(sim.everydayLog[0].kind, "gyro-tilt");
+
+const gp = await post("/api/gyro-pad", { enabled: true, style: "twitter", source: "hybrid", rangeDeg: 18, stepDeg: 2 });
+assert.equal(gp.mode, "gyro-pad");
+assert.equal(gp.gyroPad.style, "twitter");
+assert.equal(gp.gyroPad.rangeDeg, 18);
+
+const anc = await post("/api/gyro-pad-anchor", { roll: 1.5, pitch: -2.0 });
+assert.equal(anc.gyroPad.anchor.roll, 1.5);
+assert.equal(anc.gyroPad.anchor.pitch, -2.0);
+
+const gpOff = await post("/api/gyro-pad", { enabled: false });
+assert.equal(gpOff.mode, "stopped");
 await post("/api/kill", {});
 
 console.log("WEB-DECK SERVER SELF-TEST PASSED");

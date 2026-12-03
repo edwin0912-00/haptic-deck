@@ -176,6 +176,7 @@
     #engineCanvas { height: 270px; }
     #eyesCanvas { height: 320px; cursor: pointer; }
     #labCanvas { height: 290px; cursor: crosshair; }
+    #gyroPadCanvas { height: 290px; cursor: crosshair; }
 
     .hero-metrics {
       display: grid;
@@ -311,6 +312,7 @@
 
       <nav class="seg" aria-label="Режими">
         <button class="active" data-tab="engines">Двигун</button>
+        <button data-tab="gyropad">Gyro Pad</button>
         <button data-tab="companion">WALL·E &amp; EVE</button>
         <button data-tab="lab">БотЛаба</button>
         <button data-tab="everyday">Сенсори</button>
@@ -456,6 +458,94 @@
           <div class="seg" id="catTabs"></div>
         </div>
         <div id="engineGrid" class="garage-shelf"></div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: GYRO PAD (TWITTER PULL-TO-REFRESH + SPATIAL ANCHOR) -->
+    <section id="tab-gyropad" class="tab-panel">
+      <div class="stage">
+        <div class="between" style="margin-bottom:10px;">
+          <div class="row">
+            <button id="btnGpToggle" class="btn start">Активувати Gyro Pad</button>
+            <button id="btnGpAnchor" class="btn sky">📍 Зафіксувати точку в просторі</button>
+          </div>
+          <div class="row">
+            <button id="btnGpTestRamp" class="btn">Тест Pull-to-Refresh</button>
+            <button id="btnGpTestPeak" class="btn amber">Піковий клац</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="gyroPadCanvas"></canvas>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="metric">
+            <div class="metric-k">Натяг (Progress)</div>
+            <div class="metric-v mono"><span id="gpProgVal">0</span><small>%</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">Відхід від точки</div>
+            <div class="metric-v mono"><span id="gpDistVal">0.0</span><small>°</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">Прискорення / Рух</div>
+            <div class="metric-v mono"><span id="gpMotionVal">0</span><small>%</small></div>
+          </div>
+          <div class="metric">
+            <div class="metric-k">Якір (Roll₀ / Pitch₀)</div>
+            <div class="metric-v mono" style="font-size:15px;"><span id="gpAnchorVal">0.0° / 0.0°</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass-sub" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="between">
+            <span style="font-weight:600;">Стиль тригера</span>
+            <div class="seg" id="gpStyleSeg">
+              <button data-gp-style="twitter" class="active">Twitter Pull</button>
+              <button data-gp-style="detent">Колесо</button>
+              <button data-gp-style="geiger">Geiger</button>
+              <button data-gp-style="boundary">Межа</button>
+            </div>
+          </div>
+          <div class="between">
+            <span style="font-weight:600;">Джерело реакції</span>
+            <div class="seg" id="gpSourceSeg">
+              <button data-gp-src="hybrid" class="active">Гібрид</button>
+              <button data-gp-src="motion">Прискорення</button>
+              <button data-gp-src="spatial">Відхід від точки</button>
+            </div>
+          </div>
+          <div class="between" style="font-size:11px;color:var(--muted);">
+            <span>Сила відгуку: <strong id="gpIntLbl" class="mono">75%</strong></span>
+            <input id="gpIntensity" type="range" min="10" max="100" value="75" style="width:60%;" />
+          </div>
+          <div class="between" style="font-size:11px;color:var(--muted);">
+            <span>Повернення (Гістерезис): <strong id="gpHystLbl" class="mono">68%</strong></span>
+            <input id="gpHyst" type="range" min="40" max="92" value="68" style="width:60%;" />
+          </div>
+        </div>
+
+        <div class="glass-sub" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div>
+            <div class="between" style="margin-bottom:4px;"><span>Діапазон піку (радіус від точки)</span><span id="gpRangeLbl" class="mono" style="color:var(--sky);">14°</span></div>
+            <input id="gpRange" type="range" min="3" max="45" step="1" value="14" />
+          </div>
+          <div>
+            <div class="between" style="margin-bottom:4px;"><span>Крок зубців (частота мікро-тіків)</span><span id="gpStepLbl" class="mono" style="color:var(--muted);">2.5°</span></div>
+            <input id="gpStep" type="range" min="0.8" max="10" step="0.2" value="2.5" />
+          </div>
+          <div>
+            <div class="between" style="margin-bottom:4px;"><span>Мертва зона біля точки</span><span id="gpDeadLbl" class="mono" style="color:var(--muted);">1.8°</span></div>
+            <input id="gpDead" type="range" min="0.2" max="8" step="0.2" value="1.8" />
+          </div>
+          <div>
+            <div class="between" style="margin-bottom:4px;"><span>Чутливість до прискорення руху</span><span id="gpSensLbl" class="mono" style="color:var(--amber);">1.0x</span></div>
+            <input id="gpSens" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+          </div>
+        </div>
       </div>
     </section>
 
@@ -609,6 +699,8 @@
     let padPressure = 0.0;
     let latestTick = null;
     let latestLab = null;
+    let gpPulseRings = [];
+    let gpLastHitText = "";
     let knockFlashUntil = 0;
     let toastTimer = null;
 
@@ -637,6 +729,7 @@
       standbyHaptics: false,
       audioOut: "pad",
       gyroStats: { load: 0, bias: 0 },
+      gyroPad: { enabled: false, source: "hybrid", style: "twitter", rangeDeg: 14, deadzoneDeg: 1.8, stepDeg: 2.5, motionSens: 1.0, intensity: 0.75, hysteresis: 0.68, anchor: { roll: 0, pitch: 0 }, distanceDeg: 0, progress: 0, motionScore: 0, latched: false },
       power: { onAC: true, percent: 100, source: "AC" },
       sensorsEnabled: true,
       sensors: {
@@ -711,6 +804,12 @@
         else if (act === "crunch") this.tone([180, 140, 220], 0.11, "triangle", 0.11);
         else if (act === "scan") this.tone([660, 988], 0.16, "sine", 0.07);
         else this.tone([740, 659, 587, 784], 0.13, "sine", 0.08);
+      },
+      gyroCue(kind, hz = 220) {
+        if (kind === "peak") this.tone([220, 420], 0.045, "triangle", 0.11);
+        else if (kind === "wall") this.tone([110, 150], 0.06, "triangle", 0.12);
+        else if (kind === "return") this.tone([190, 140], 0.04, "sine", 0.07);
+        else this.tone([hz || 220], 0.024, "sine", 0.055);
       }
     };
 
@@ -749,6 +848,9 @@
           WebSynth.companionCue("greet");
         } else if (t === "lab" && state.mode !== "lab") {
           api("/api/lab", { kind: state.labKind || "safe" });
+        } else if (t === "gyropad" && state.mode !== "gyro-pad") {
+          WebSynth.ensure();
+          api("/api/gyro-pad", { enabled: true });
         }
       };
     });
@@ -957,6 +1059,30 @@
         b.classList.toggle("active", b.dataset.lab === lk && state.mode === "lab");
       });
 
+      const gp = state.gyroPad || {};
+      const gpOn = state.mode === "gyro-pad" || gp.enabled;
+      const gpBtn = document.getElementById("btnGpToggle");
+      gpBtn.className = gpOn ? "btn stop" : "btn start";
+      gpBtn.textContent = gpOn ? "Зупинити Gyro Pad" : "Активувати Gyro Pad";
+      document.getElementById("gpProgVal").textContent = String(Math.round((gp.progress || 0) * 100));
+      document.getElementById("gpDistVal").textContent = Number(gp.distanceDeg || 0).toFixed(1);
+      document.getElementById("gpMotionVal").textContent = String(Math.round((gp.motionScore || 0) * 100));
+      document.getElementById("gpAnchorVal").textContent = `${Number(gp.anchor?.roll || 0).toFixed(1)}° / ${Number(gp.anchor?.pitch || 0).toFixed(1)}°`;
+      document.querySelectorAll("#gpStyleSeg button").forEach((b) => b.classList.toggle("active", b.dataset.gpStyle === gp.style));
+      document.querySelectorAll("#gpSourceSeg button").forEach((b) => b.classList.toggle("active", b.dataset.gpSrc === gp.source));
+      document.getElementById("gpRange").value = String(gp.rangeDeg ?? 14);
+      document.getElementById("gpRangeLbl").textContent = `${gp.rangeDeg ?? 14}°`;
+      document.getElementById("gpStep").value = String(gp.stepDeg ?? 2.5);
+      document.getElementById("gpStepLbl").textContent = `${Number(gp.stepDeg ?? 2.5).toFixed(1)}°`;
+      document.getElementById("gpDead").value = String(gp.deadzoneDeg ?? 1.8);
+      document.getElementById("gpDeadLbl").textContent = `${Number(gp.deadzoneDeg ?? 1.8).toFixed(1)}°`;
+      document.getElementById("gpSens").value = String(gp.motionSens ?? 1.0);
+      document.getElementById("gpSensLbl").textContent = `${Number(gp.motionSens ?? 1.0).toFixed(1)}x`;
+      document.getElementById("gpIntensity").value = String(Math.round((gp.intensity ?? 0.75) * 100));
+      document.getElementById("gpIntLbl").textContent = `${Math.round((gp.intensity ?? 0.75) * 100)}%`;
+      document.getElementById("gpHyst").value = String(Math.round((gp.hysteresis ?? 0.68) * 100));
+      document.getElementById("gpHystLbl").textContent = `${Math.round((gp.hysteresis ?? 0.68) * 100)}%`;
+
       const errBox = document.getElementById("errBox");
       errBox.style.display = state.lastError ? "block" : "none";
       errBox.textContent = state.lastError || "";
@@ -1036,6 +1162,41 @@
     document.getElementById("btnLabStrike").onclick = () => { WebSynth.tone([220], 0.06, "triangle"); api("/api/lab", { kind: state.labKind || "safe", action: "strike" }); };
     document.getElementById("btnLabReset").onclick = () => api("/api/lab", { kind: state.labKind || "safe", action: "reset" });
     document.getElementById("btnLabStop").onclick = () => api("/api/lab", { action: "stop" });
+
+    // Gyro Pad controls
+    document.getElementById("btnGpToggle").onclick = () => {
+      WebSynth.ensure();
+      api("/api/gyro-pad", { enabled: !(state.mode === "gyro-pad" || state.gyroPad?.enabled) });
+    };
+    document.getElementById("btnGpAnchor").onclick = () => {
+      WebSynth.gyroCue("return");
+      api("/api/gyro-pad-anchor", {});
+    };
+    document.getElementById("btnGpTestRamp").onclick = () => {
+      WebSynth.ensure();
+      api("/api/gyro-pad-test", { event: "ramp" });
+    };
+    document.getElementById("btnGpTestPeak").onclick = () => {
+      WebSynth.ensure();
+      api("/api/gyro-pad-test", { event: "peak" });
+    };
+    document.querySelectorAll("#gpStyleSeg button").forEach((b) => {
+      b.onclick = () => api("/api/gyro-pad", { style: b.dataset.gpStyle });
+    });
+    document.querySelectorAll("#gpSourceSeg button").forEach((b) => {
+      b.onclick = () => api("/api/gyro-pad", { source: b.dataset.gpSrc });
+    });
+    let gpTimer = null;
+    function sendGpParam(patch) {
+      clearTimeout(gpTimer);
+      gpTimer = setTimeout(() => api("/api/gyro-pad", patch), 35);
+    }
+    document.getElementById("gpRange").oninput = (e) => { document.getElementById("gpRangeLbl").textContent = `${e.target.value}°`; sendGpParam({ rangeDeg: Number(e.target.value) }); };
+    document.getElementById("gpStep").oninput = (e) => { document.getElementById("gpStepLbl").textContent = `${Number(e.target.value).toFixed(1)}°`; sendGpParam({ stepDeg: Number(e.target.value) }); };
+    document.getElementById("gpDead").oninput = (e) => { document.getElementById("gpDeadLbl").textContent = `${Number(e.target.value).toFixed(1)}°`; sendGpParam({ deadzoneDeg: Number(e.target.value) }); };
+    document.getElementById("gpSens").oninput = (e) => { document.getElementById("gpSensLbl").textContent = `${Number(e.target.value).toFixed(1)}x`; sendGpParam({ motionSens: Number(e.target.value) }); };
+    document.getElementById("gpIntensity").oninput = (e) => { document.getElementById("gpIntLbl").textContent = `${e.target.value}%`; sendGpParam({ intensity: Number(e.target.value) / 100 }); };
+    document.getElementById("gpHyst").oninput = (e) => { document.getElementById("gpHystLbl").textContent = `${e.target.value}%`; sendGpParam({ hysteresis: Number(e.target.value) / 100 }); };
     let labLidT = null;
     document.getElementById("labLidSlider").oninput = (e) => {
       document.getElementById("labLidReadout").textContent = `${e.target.value}°`;
@@ -1338,10 +1499,73 @@
       }
     }
 
+    function drawGyroPad(ts, dt) {
+      const f = fitCanvas(document.getElementById("gyroPadCanvas"));
+      if (!f) return;
+      const { ctx, cw, ch } = f;
+      ctx.fillStyle = "#040507"; ctx.fillRect(0, 0, cw, ch);
+
+      const gp = state.gyroPad || {};
+      const imu = state.sensors?.imu || {};
+      const anchor = gp.anchor || { roll: 0, pitch: 0 };
+      const rangeDeg = Math.max(3, gp.rangeDeg || 14);
+      const deadDeg = gp.deadzoneDeg || 1.8;
+      const stepDeg = Math.max(0.8, gp.stepDeg || 2.5);
+      const prog = gp.progress || 0;
+      const cx = cw * 0.44, cy = ch * 0.52, R = Math.min(cw * 0.36, ch * 0.39);
+
+      // Step rings (ratchet teeth visualization)
+      ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+      for (let d = stepDeg; d < rangeDeg; d += stepDeg) {
+        ctx.beginPath(); ctx.arc(cx, cy, (d / rangeDeg) * R, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Deadzone ring
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.beginPath(); ctx.arc(cx, cy, (deadDeg / rangeDeg) * R, 0, Math.PI * 2); ctx.stroke();
+
+      // Peak boundary circle
+      ctx.strokeStyle = gp.latched ? "#10b981" : prog > 0.75 ? "#f59e0b" : "rgba(56,189,248,0.45)";
+      ctx.lineWidth = gp.latched ? 2.5 : 1.6;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+      // Pulse ripples
+      gpPulseRings = gpPulseRings.filter((p) => (ts - p.ts) < 520);
+      gpPulseRings.forEach((p) => {
+        const age = (ts - p.ts) / 520;
+        ctx.strokeStyle = p.color.replace("ALPHA", String((1 - age) * 0.8));
+        ctx.lineWidth = p.peak ? 3 : 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, R * (0.25 + age * 0.9), 0, Math.PI * 2); ctx.stroke();
+      });
+
+      // Live spatial offset dot
+      const dr = Number(imu.roll || 0) - anchor.roll;
+      const dp = Number(imu.pitch || 0) - anchor.pitch;
+      const dx = Math.max(-1.25, Math.min(1.25, dr / rangeDeg)) * R;
+      const dy = Math.max(-1.25, Math.min(1.25, dp / rangeDeg)) * R;
+      ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx, cy + dy); ctx.stroke();
+      ctx.fillStyle = gp.latched ? "#10b981" : "#38bdf8";
+      ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Right-hand Twitter Pull-to-Refresh vertical tension gauge
+      const gx = cw * 0.84, gy = 30, gh = ch - 60, gw = 14;
+      ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 7); ctx.fill();
+      const fillH = Math.min(1, prog) * gh;
+      ctx.fillStyle = gp.latched ? "#10b981" : prog > 0.72 ? "#f59e0b" : "#38bdf8";
+      ctx.beginPath(); ctx.roundRect(gx, gy + gh - fillH, gw, fillH, 7); ctx.fill();
+
+      ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.font = "600 10px ui-monospace, Menlo, monospace";
+      ctx.fillText(`SPACE ANCHOR (${anchor.roll.toFixed(1)}°, ${anchor.pitch.toFixed(1)}°)`, 14, 20);
+      ctx.fillText(gp.latched ? "PEAK LATCHED" : gpLastHitText || (gp.style || "TWITTER").toUpperCase(), gx - 42, 20);
+    }
+
     function drawLoop(ts) {
       const dt = sim.lastTs > 0 ? Math.min(0.05, (ts - sim.lastTs) / 1000) : 0.016;
       sim.lastTs = ts;
       drawEngine(ts, dt);
+      drawGyroPad(ts, dt);
       drawEyes(ts, dt);
       drawLab(ts);
       requestAnimationFrame(drawLoop);
@@ -1366,6 +1590,20 @@
       es.addEventListener("everyday", (ev) => {
         const item = JSON.parse(ev.data);
         showToast(`${item.title} · ${item.detail}`);
+      });
+      es.addEventListener("gyropad", (ev) => {
+        const g = JSON.parse(ev.data);
+        state.gyroPad = g;
+        document.getElementById("gpProgVal").textContent = String(Math.round((g.progress || 0) * 100));
+        document.getElementById("gpDistVal").textContent = Number(g.distanceDeg || 0).toFixed(1);
+        document.getElementById("gpMotionVal").textContent = String(Math.round((g.motionScore || 0) * 100));
+        if (g.hit) {
+          WebSynth.gyroCue(g.hit, g.hz);
+          const isPeak = g.hit === "peak" || g.hit === "wall";
+          gpLastHitText = g.hit.toUpperCase();
+          gpPulseRings.push({ ts: performance.now(), peak: isPeak, color: isPeak ? "rgba(16,185,129,ALPHA)" : "rgba(56,189,248,ALPHA)" });
+          if (isPeak) showToast(`🎯 Gyro Pad: ${g.hit.toUpperCase()} (${Number(g.distanceDeg || 0).toFixed(1)}°)`);
+        }
       });
       es.addEventListener("lab", (ev) => { latestLab = JSON.parse(ev.data); state.labState = latestLab; });
       es.addEventListener("companion", (ev) => {
