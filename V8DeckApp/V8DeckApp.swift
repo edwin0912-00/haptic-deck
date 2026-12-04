@@ -17,13 +17,26 @@ struct V8DeckApp: App {
     @StateObject private var sensorHub = SensorHub()
     @StateObject private var companion = CompanionMode()
     @StateObject private var lab = BotLabEngine()
+    @StateObject private var living = LivingDeskEngine()
     @State private var selectedTab: DeckTab = .engines
     @State private var wired = false
+    @State private var didHideInitialWindow = false
     @State private var frameCancellable: AnyCancellable?
+    @AppStorage("v8.menuBarOnly") private var menuBarOnly: Bool = true
 
     init() {
-        NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        let mbOnly = UserDefaults.standard.object(forKey: "v8.menuBarOnly") as? Bool ?? true
+        NSApplication.shared.setActivationPolicy(mbOnly ? .accessory : .regular)
+        if !mbOnly {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
+    }
+
+    private var menuBarSymbol: String {
+        if controller.running { return "gauge.with.dots.needle.67percent" }
+        if living.quietMuted || living.silencedReason != nil { return "waveform.slash" }
+        if living.beatDots.contains(true) { return "dot.radiowaves.left.and.right" }
+        return "waveform"
     }
 
     var body: some Scene {
@@ -33,24 +46,47 @@ struct V8DeckApp: App {
                 sensorHub: sensorHub,
                 companion: companion,
                 lab: lab,
+                living: living,
                 selectedTab: $selectedTab
             )
             .frame(minWidth: 780, minHeight: 700)
             .preferredColorScheme(.dark)
-            .onAppear { setupWiring() }
+            .onAppear {
+                setupWiring()
+                if menuBarOnly && !didHideInitialWindow {
+                    didHideInitialWindow = true
+                    DispatchQueue.main.async {
+                        NSApp.windows
+                            .filter { $0.title == "V8 Trackpad Deck" }
+                            .forEach { $0.close() }
+                    }
+                }
+            }
         }
         .defaultSize(width: 920, height: 820)
 
-        MenuBarExtra("V8 Deck", systemImage: controller.running ? "gauge.with.dots.needle.67percent" : "gauge.with.dots.needle.0percent") {
+        MenuBarExtra("V8 Deck", systemImage: menuBarSymbol) {
             MenuBarPopoverView(
                 controller: controller,
                 sensorHub: sensorHub,
                 companion: companion,
-                onSwitchTab: { tab in selectedTab = tab }
+                lab: lab,
+                living: living,
+                menuBarOnly: $menuBarOnly,
+                onSwitchTab: { tab in selectedTab = tab },
+                onApplyMenuBarPolicy: { applyMenuBarPolicy($0) }
             )
             .onAppear { setupWiring() }
         }
         .menuBarExtraStyle(.window)
+    }
+
+    private func applyMenuBarPolicy(_ onlyMenuBar: Bool) {
+        menuBarOnly = onlyMenuBar
+        NSApplication.shared.setActivationPolicy(onlyMenuBar ? .accessory : .regular)
+        if !onlyMenuBar {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
     }
 
     private func setupWiring() {
@@ -58,11 +94,26 @@ struct V8DeckApp: App {
         wired = true
         sensorHub.start()
 
+        living.attach(
+            sensorHub: sensorHub,
+            leaseProvider: { [weak controller] in
+                controller?.acquireExternalLease(for: .living)
+            },
+            isExternalBusy: { [weak controller] in
+                guard let controller else { return true }
+                return controller.running || controller.activeMode == .companion || controller.activeMode == .lab
+            },
+            quietScaleProvider: { [weak controller] in
+                controller?.quietProfile.masterScale ?? 1.0
+            }
+        )
+
         frameCancellable = sensorHub.$latestFrame
             .receive(on: RunLoop.main)
-            .sink { [weak controller, weak companion, weak lab] frame in
+            .sink { [weak controller, weak companion, weak lab, weak living] frame in
                 guard let controller else { return }
                 controller.updateSensorFrame(frame)
+                living?.ingest(frame: frame)
                 if controller.activeMode == .companion {
                     companion?.ingest(frame: frame)
                 } else if controller.activeMode == .lab {
@@ -70,24 +121,34 @@ struct V8DeckApp: App {
                 }
             }
 
-        _ = sensorHub.addEventHandler { [weak controller, weak companion, weak lab] event in
+        _ = sensorHub.addEventHandler { [weak controller, weak companion, weak lab, weak living] event in
             guard let controller else { return }
             switch controller.activeMode {
             case .engine:
+                if !controller.running {
+                    living?.handle(event: event)
+                }
                 switch event {
                 case .knock(let side, let count):
+                    let duelActive = (living?.enabled == true && living?.knockDuelEnabled == true)
+                    if !controller.running && duelActive {
+                        break
+                    }
                     if count >= 2 {
                         if controller.running && controller.fsmState != .stopping {
                             controller.stop()
                         } else {
                             controller.startEngine()
                         }
-                    } else if side == .right {
+                    } else if controller.running && side == .right {
                         controller.shiftUp()
-                    } else if side == .left {
+                    } else if controller.running && side == .left {
                         controller.shiftDown()
                     }
                 case .lidSnap, .lidOpened:
+                    if living?.enabled == true && living?.hingeFeelEnabled == true && !controller.running {
+                        break
+                    }
                     if !controller.running {
                         controller.startEngine()
                     } else {
@@ -122,6 +183,7 @@ struct DeckRootView: View {
     @ObservedObject var sensorHub: SensorHub
     @ObservedObject var companion: CompanionMode
     @ObservedObject var lab: BotLabEngine
+    @ObservedObject var living: LivingDeskEngine
     @Binding var selectedTab: DeckTab
 
     var body: some View {

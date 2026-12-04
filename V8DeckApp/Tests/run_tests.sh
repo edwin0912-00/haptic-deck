@@ -34,6 +34,7 @@ swiftc -O -target arm64-apple-macos13.0 \
   V8DeckApp/Companion/CompanionMode.swift \
   V8DeckApp/Companion/EyesCanvasView.swift \
   V8DeckApp/Lab/BotLabModes.swift \
+  V8DeckApp/Living/LivingDeskEngine.swift \
   V8DeckApp/MotorEngine.swift \
   V8DeckApp/Tests/HapticDeckTests.swift \
   -o V8DeckApp/build/HapticDeckTests

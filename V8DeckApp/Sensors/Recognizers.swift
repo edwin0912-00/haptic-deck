@@ -160,6 +160,8 @@ final class SensorRecognizers {
         // Anti-self-excitation: suppress if a touch down/up edge arrived within ±50 ms of any knock pulse
         let edgeConflict = pendingKnockTimes.contains { hasTouchEdgeNear($0) }
         let count = pendingKnockCount
+        let times = pendingKnockTimes
+        let delays = zip(times, times.dropFirst()).map { max(0.05, $1 - $0) }
         pendingKnockSide = nil
         pendingKnockCount = 0
         pendingKnockTimes.removeAll()
@@ -167,7 +169,10 @@ final class SensorRecognizers {
         if edgeConflict {
             return []
         }
-        return [.knock(side: side, count: count)]
+        return [
+            .knock(side: side, count: count),
+            .knockPattern(delays: delays, side: side)
+        ]
     }
 
     // MARK: - Touch Recognizers

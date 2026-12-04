@@ -23,6 +23,7 @@ SWIFT_FILES=(
   Companion/CompanionMode.swift
   Companion/EyesCanvasView.swift
   Lab/BotLabModes.swift
+  Living/LivingDeskEngine.swift
   MotorEngine.swift
   EngineCanvasView.swift
   MenuBarPopoverView.swift

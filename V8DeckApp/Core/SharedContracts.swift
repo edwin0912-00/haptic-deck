@@ -137,7 +137,7 @@ struct LiveTelemetry {
 // MARK: - Motor Arbiter Contracts
 
 enum MotorClient: String {
-    case engine, companion, lab, preset
+    case engine, companion, lab, preset, living
 }
 
 protocol MotorLeaseHandling: AnyObject {
@@ -193,6 +193,7 @@ enum SensorEvent: Equatable {
     case tilt(roll: Double, pitch: Double)
     case shake
     case knock(side: KnockSide, count: Int)
+    case knockPattern(delays: [Double], side: KnockSide)
     case lidOpened
     case lidClosing
     case lidPeek

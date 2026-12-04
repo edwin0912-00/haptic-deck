@@ -217,7 +217,8 @@ final class SensorHub: ObservableObject {
     private func wireSensors() {
         spuIMU.lockoutContextProvider = { [weak self] in
             guard let self else { return (0, 0.0, 0) }
-            let actNs = self.activeMotorLease?.lastActuationTimeNs() ?? 0
+            let leaseNs = self.activeMotorLease?.lastActuationTimeNs() ?? 0
+            let actNs = leaseNs > 0 ? leaseNs : MTBridge.shared.lastActuationTimeNs()
             let lidVel = self.lidSensor.snapshot().lidVel
             let touchEdgeNs = self.touchSensor.lastTouchEdgeTimeNs
             return (actNs, lidVel, touchEdgeNs)

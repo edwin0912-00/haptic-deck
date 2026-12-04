@@ -124,6 +124,50 @@ enum HapticDeckTestRunner {
         check(HapticDeckController.lateralBankBias(rollDeg: 2.0) == 0.0, "Tiny tilt within 3° deadband must have zero lateral bias")
         check(HapticDeckController.lateralBankBias(rollDeg: -33.0) == -1.0 && HapticDeckController.lateralBankBias(rollDeg: 33.0) == 1.0, "Lateral bank bias must stay bounded in [-1, 1]")
 
+        // 8. Living Desk Mode & Knock Rhythm Duel (CANON-HD-01 §5.1)
+        let rec = SensorRecognizers()
+        rec.recordKnockPulse(side: .left, at: 1.00, lidVel: 0.0)
+        rec.recordKnockPulse(side: .left, at: 1.18, lidVel: 0.0)
+        rec.recordKnockPulse(side: .left, at: 1.40, lidVel: 0.0)
+        let flushed = rec.flushPending(at: 1.80)
+        check(flushed.contains(.knock(side: .left, count: 3)), "Triple knock must flush .knock(count: 3)")
+        if case .knockPattern(let delays, let side) = flushed.last {
+            check(side == .left && delays.count == 2, "Triple knock must emit 2 inter-tap delays")
+            check(abs(delays[0] - 0.18) < 0.01 && abs(delays[1] - 0.22) < 0.01, "Inter-tap pattern delays must preserve cadence")
+        } else {
+            check(false, "Triple knock flush must emit .knockPattern")
+        }
+
+        let duel = KnockDuelStateMachine()
+        // Exchange 1: "раз-два" -> Mac mirrors [0.18]
+        let act1 = duel.ingestKnockPattern(delays: [0.18], at: 10.0)
+        check(act1 == .playEcho(delays: [0.18], challengeAfter: nil, level: 1), "First knock pattern must echo user rhythm")
+        // Anti-self-excitation: knock arriving inside motor echo lockout MUST be ignored!
+        check(duel.ingestKnockPattern(delays: [0.18], at: 10.12) == nil, "Knock during self-echo lockout must be ignored")
+        // Exchange 2 after lockout: Mac echoes AND throws counter-challenge!
+        let act2 = duel.ingestKnockPattern(delays: [0.16, 0.20], at: 11.2)
+        if case .playEcho(let echoed, let challenge, _) = act2 {
+            check(echoed == [0.16, 0.20] && challenge != nil, "Every 2nd exchange must escalate into Mac rhythm challenge")
+        } else {
+            check(false, "Second knock exchange must echo and challenge")
+        }
+        // User answers the challenge on time after lockout -> Streak++
+        if case .awaitingChallenge(let target, _) = duel.phase {
+            let replyTime = duel.lockoutUntil + 0.3
+            let winAct = duel.ingestKnockPattern(delays: target, at: replyTime)
+            if case .playWin(let streak, _, _) = winAct {
+                check(streak == 1, "Matching challenge cadence must increment duel streak")
+            } else {
+                check(false, "Matching challenge rhythm must emit .playWin")
+            }
+            // Mismatch resets streak gracefully
+            let missTime = duel.lockoutUntil + 0.3
+            let missAct = duel.ingestKnockPattern(delays: [0.11, 0.11, 0.11, 0.11, 0.11], at: missTime)
+            check(missAct == .playMissNudge && duel.streak == 0, "Mismatched reply must trigger miss nudge and reset streak")
+        } else {
+            check(false, "Expected .awaitingChallenge phase after 2nd exchange")
+        }
+
         print("ALL CANON-HD-01 INVARIANTS PASSED")
         exit(0)
     }

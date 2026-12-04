@@ -32,5 +32,10 @@
 - **Standby Silence Guarantee**: When `mode == "stopped"` and `standbyHaptics == false` (default), passive background sensor streams (`--sensors-stream`) MUST NOT fire physical actuator ticks/buzzes from casual finger contact (`touch.size`) or minor ambient vibrations.
 - Clamshell (`lidDeg < 5°`) and active microphone / DND mute physical output in `Auto CPU` mode without overwriting `OffManual`.
 
+### 5.1 Living Desk Mode (`LivingDeskEngine` & Minimal Top-Right Menu Bar)
+- Living Mode uses `MotorClient.living` via `MotorArbiter.shared.acquire(.living)` and yields cleanly whenever `Engine`, `Companion`, or `BotLab` takes exclusive motor ownership (`Engine` running does not double-fire Living clicks/detents).
+- **Knock Rhythm Duel (`KnockDuelStateMachine`)**: Recognizes human knock cadence (`.knockPattern(delays, side)`) via `SPUIMU` HPF impulses, mirrors the user's exact count & inter-tap timing (`±0.26 s` match window), and escalates into playful counter-challenges (`2 -> 3 -> 4` beats). MUST enter strict echo lockout (`playbackDuration + >= 160 ms` settling tail, plus `MTBridge.lastActuationTimeNs` hardware 80 ms guard) so trackpad echoes NEVER re-trigger an infinite loop.
+- **Everyday Micro-Feel**: 10° hinge watchmaker detents & lid peek/open/close cues (`LidAngleSensor`), trackpad tactile click/Force-Click textures (`.tap` / `.forcePress` / `.leftMouseDown` with `90 ms` dedup), idle-wake greeting, MagSafe AC chime, and optional Menu Bar-only (`NSApplication.ActivationPolicy.accessory`) unobtrusive living background mode. All Living haptics strictly honor the **Standby Silence Guarantee** (muted on Quiet pause, active mic calls, clamshell closed, and system sleep).
+
 ## 6. Automated Gate
-- Run `V8DeckApp/Tests/run_tests.sh` to verify single-ABI grep gate, mixer budget math, arbiter concurrency lease safety, CPU FSM hysteresis, gyroscope cornering/bias math, and sensor recognizer trace tests.
+- Run `V8DeckApp/Tests/run_tests.sh` to verify single-ABI grep gate, mixer budget math, arbiter concurrency lease safety, CPU FSM hysteresis, gyroscope cornering/bias math, Knock Rhythm Duel pattern echo/match/anti-self-echo lockout tests, and sensor recognizer trace tests.

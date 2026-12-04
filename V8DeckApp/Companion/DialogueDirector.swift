@@ -308,6 +308,9 @@ final class DialogueDirector {
                 ))
             }
 
+        case .knockPattern:
+            break
+
         case .lidOpened:
             plan.utterances.append(PlannedUtterance(
                 utterance: utteranceForOpen(character: character),
