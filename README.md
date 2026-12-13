@@ -4,6 +4,16 @@ Rest a finger on a MacBook trackpad and start a virtual V8. The pulses you feel 
 
 [Run the cockpit](#run-the-cockpit) · [Motor control](#one-motor) · [Build the Mac app](#build-the-mac-app)
 
+![V8 firing sequence and live waveform in the web cockpit](docs/engine-pulses.gif)
+
+## Three ways to feel the engine
+
+- **Compare rhythms.** Start the Muscle V8, let it idle, then change the engine profile. Listen for the spacing of the pulses.
+- **Use touch as a throttle.** Hold the pedal and increase pressure. Watch RPM, the frequency readout and the waveform change together.
+- **Compare outputs.** Switch between the pad and browser audio to hear what the actuator contributes.
+
+[Full cockpit and engine selector](docs/cockpit.png) · Captured in the web client with simulated engine ticks. The animation is silent.
+
 ## Run the cockpit
 
 Use a Force Touch MacBook with macOS, Node.js and the Swift compiler. The first launch builds the [command-line driver](nospeaker/nospeaker.swift).
