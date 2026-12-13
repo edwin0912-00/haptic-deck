@@ -45,3 +45,5 @@ The checks require ripgrep and an Apple silicon Mac. They verify the actuator ca
 
 - MIT License — see [`LICENSE`](LICENSE).
 - Core Force Touch haptic tone synthesis originated from [`os6/nospeaker`](https://github.com/os6/nospeaker) by Cody Collier (MIT).
+
+The [original MIT notice](nospeaker/LICENSE) travels with the driver. Thanks to the [Radix UI team](https://www.radix-ui.com/) for the checkbox and slot primitives and [Colin McDonnell and contributors](https://zod.dev/) for Zod. These MIT packages are used by the [optional bb plugin](bb-plugin-v8-deck/package.json). The plugin’s host SDK and registry templates have separate terms that have not been verified here. Apple provides the system frameworks. The private actuator interface may change between OS versions.

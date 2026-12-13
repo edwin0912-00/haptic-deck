@@ -243,7 +243,7 @@ function resolveNospeakerBinary(): string {
   const candidates = [
     path.resolve(import.meta.dirname, "bin/nospeaker"),
     path.resolve(import.meta.dirname, "../bin/nospeaker"),
-    "/Users/airliner/.bb/plugins/environment-personal-workspace/host-data/workspaces/thr_y262dz2tzt/nospeaker/nospeaker",
+    path.resolve(import.meta.dirname, "../nospeaker/nospeaker"),
   ];
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
